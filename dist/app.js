@@ -24,6 +24,7 @@ let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日�
 let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',poseScroll=0;
 const uid=()=>crypto.randomUUID(), allItems=()=>[...seedItems,...state.items], byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
 function chooseItem(s,item){
+ if(item.status&&item.status!=='ready')return;
  if(s.map[item.slot]===item.id)return;
  s.map[item.slot]=item.id;
  s.name='自由搭配';
@@ -122,13 +123,48 @@ async function lookPic(map){
  await Promise.all(items.map((item,index)=>drawItem(ctx,item,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell)));
  return cv.toDataURL();
 }
+function preprocessPrompt(slot){
+ const kind=PoseLib.SLOT_EN[slot]||'product';
+ return `Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style. Do not change the product's design, color, fabric, pattern, material or details. Do not add extra garments or accessories.`;
+}
+async function squareDataURL(src,size=1024){
+ const im=await loadImage(src);
+ const cv=canv(size,size),c=cv.getContext('2d');
+ c.fillStyle='#fff';c.fillRect(0,0,size,size);
+ const s=Math.min(size/im.width,size/im.height),w=im.width*s,h=im.height*s;
+ c.drawImage(im,(size-w)/2,(size-h)/2,w,h);
+ return cv.toDataURL('image/jpeg',.92);
+}
+async function preprocessItem(id){
+ try{
+  await change(s=>{const x=s.items.find(y=>y.id===id);if(x){x.status='processing';delete x.error}});
+  const it=state.items.find(x=>x.id===id);
+  if(!it)return;
+  const source=it.original||it.photo;
+  if(!source)throw Error('缺少原始图片');
+  const r=await aiGenerate([source],preprocessPrompt(it.slot),{aspect:'1:1'});
+  const square=await squareDataURL(r.data,1024);
+  await change(s=>{const x=s.items.find(y=>y.id===id);if(x){x.photo=square;x.status='ready';delete x.error}});
+  toast('「'+it.name+'」预处理完成，可以选用');
+ }catch(e){
+  try{await change(s=>{const x=s.items.find(y=>y.id===id);if(x){x.status='error';x.error=e.message}})}catch(_){}
+  const name=state.items.find(x=>x.id===id)?.name||'单品';
+  toast('「'+name+'」预处理失败：'+e.message);
+ }
+}
 async function zoomItem(it){
  const body=modal('放大浏览 · '+it.name);
  body.append(el('p','正在读取图片…','muted'));
  try{
   const src=await itemData(it);
   const a=el('div',undefined,'actions');
-  a.append(button('选用此单品',async()=>{await change(s=>{chooseItem(s,it)});finish('已选用「'+it.name+'」')},'primary'));
+  if(!it.status||it.status==='ready'){
+   a.append(button('选用此单品',async()=>{await change(s=>{chooseItem(s,it)});finish('已选用「'+it.name+'」')},'primary'));
+  }else if(it.status==='error'){
+   a.append(el('p','预处理失败，请重试后再选用。','muted'),button('重试预处理',()=>{preprocessItem(it.id);finish('已重新开始预处理')},'primary'));
+  }else{
+   a.append(el('p','AI 预处理完成后才能选用。','muted'));
+  }
   body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot],'muted'),a);
  }catch(e){
   body.replaceChildren(el('p',e.message,'notice'));
@@ -177,7 +213,18 @@ async function render(){
  none.setAttribute('aria-label',slotNames[slot]+'：无');
  none.setAttribute('aria-pressed',String(!items[slot]));
  grid.append(none);
- for(const i of allItems().filter(i=>i.slot===slot)){const cell=el('div',undefined,'item-cell'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>change(s=>{chooseItem(s,i)}));cell.append(b,button('放大浏览',()=>zoomItem(i),'zoom-btn'));grid.append(cell);itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message))}
+ for(const i of allItems().filter(i=>i.slot===slot)){
+  const pending=i.status&&i.status!=='ready',cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>change(s=>{chooseItem(s,i)}));
+  if(pending){
+   b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
+   b.append(el('span',i.status==='error'?'预处理失败':'AI 预处理中…','item-status'+(i.status==='error'?' bad':'')));
+  }
+  const z=button('',()=>zoomItem(i),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='放大浏览';z.setAttribute('aria-label','放大浏览 '+i.name);
+  box.append(b,z);cell.append(box);
+  if(i.status==='error')cell.append(button('重试预处理',()=>preprocessItem(i.id),'retry-btn'));
+  grid.append(cell);
+  itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message));
+ }
  const i=items[slot];if(i){const desc=el('div');desc.append(el('small','已选'+slotNames[slot]),el('b',i.name));const controls=el('div',undefined,'item-actions');controls.append(button('移除',()=>clearSlot(i.slot)));p.append(row(desc,controls,'detail'))}
  }else if(tab==='looks'){const looks=state.looks;p.append(row(el('h3','我的套装'),el('small',looks.length+' 套')));if(!looks.length)p.append(el('p','还没有保存套装。调整好搭配后点「另存套装」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)
@@ -213,6 +260,7 @@ function addForm(initial){
  },'paste-button');
  const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
  const preview=el('div'),name=field(body,'单品名称',input());
+ body.append(el('p','保存后会进行 AI 预处理：去除人物与背景、平整衣物、统一为 1024×1024 正方形；处理完成前不能选用。','muted'));
  body.insertBefore(paste,name.previousElementSibling);
  body.insertBefore(status,name.previousElementSibling);
  body.insertBefore(preview,name.previousElementSibling);
@@ -227,7 +275,7 @@ function addForm(initial){
    if(!name.value.trim()||name.value===autoName){
     autoName=blob.name?.replace(/\.[^.]+$/,'')||'我的'+slotNames[target];name.value=autoName;
    }
-   save.disabled=false;status.textContent='已载入图片，可重新选择或粘贴替换。';
+   save.disabled=false;status.textContent='已载入图片，保存后会进行 AI 预处理。';
   }).catch(e=>{if(batch===seq)status.textContent=e.message});
  }
  $('#modal').onpaste=e=>{
@@ -235,10 +283,13 @@ function addForm(initial){
   if(blob){e.preventDefault();e.stopPropagation();file.value='';receive(blob)}
  };
  file.onchange=()=>{if(file.files[0])receive(file.files[0])};
- const save=submit(body,'保存并选用',async()=>{
+ const save=submit(body,'保存并预处理',async()=>{
   const n=name.value.trim();if(!photo||!n)throw Error('请添加图片并填写单品名称。');
-  const it={id:uid(),slot:target,name:n,photo,origin:'我的单品',kind:uploadKind[target],color:'#efe7d6'};
-  await change(s=>{s.items.push(it);chooseItem(s,it)});finish('单品已保存');
+  if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再进行单品 AI 预处理。');
+  const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的单品',kind:uploadKind[target],color:'#efe7d6',status:'processing'};
+  await change(s=>{s.items.push(it)});
+  finish('已加入衣橱，正在后台预处理');
+  preprocessItem(it.id);
  });
  save.disabled=true;
  if(initial)receive(initial);
@@ -359,6 +410,8 @@ $('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel
   if(saved)state={...state,...saved,map:{...state.map,...(saved.map||{})},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
   if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
+  state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}});
+  Object.keys(state.map).forEach(k=>{const it=state.items.find(x=>x.id===state.map[k]);if(it&&it.status&&it.status!=='ready')delete state.map[k]});
   delete state.model;
   const storedKey=getStoredKey();
   if(!storedKey&&state.apiKey){setStoredKey(state.apiKey);key=state.apiKey}else{key=storedKey||state.apiKey||''}

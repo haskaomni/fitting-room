@@ -385,6 +385,8 @@
     const style = STYLES.find(s => s[0] === o.style) || STYLES[0];
     const keepBg = !!o.keepBg && photo;
     const extra = String(o.extra || '').trim();
+    const hasSlot = slot => garments.some(g => g.slot === slot);
+    const noShoes = !hasSlot('shoes'), noSocks = !hasSlot('socks');
     const P = 1, G = garments.length, S = poses.length;
     const rP = refRange(1, 1, lang === 'en');
     const rG = refRange(2, G, lang === 'en');
@@ -398,9 +400,16 @@
       L.push(photo
         ? 'Subject: the person from image 1. Preserve their face, identity, hairstyle, skin tone and body proportions exactly; they must stay recognisably the same adult.'
         : 'Subject: an adult fashion model with the pose and body type shown by the mannequin in image 1. Always adult proportions.');
-      if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every garment faithfully — cut, color, fabric, pattern, layering, shoes and accessories' +
+      if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every selected garment faithfully — cut, color, fabric, pattern and layering' +
         (garments.length ? ': ' + garments.map(g => `${SLOT_EN[g.slot] || g.slot}: ${g.name}`).join('; ') : '') +
-        '. Replace the original clothing entirely. Never draw the mannequin or a blank body.');
+        '. Replace the original clothing entirely. Only use the selected garment categories; do not invent extra layers or accessories. Never draw the mannequin or a blank body.');
+      if (noShoes || noSocks) {
+        let f = [];
+        if (noShoes && noSocks) f.push('Footwear: the subject is barefoot and wears no socks, stockings or shoes. Do not add sneakers, boots, sandals, slippers or any footwear.');
+        else if (noShoes) f.push('Footwear: do not add shoes, sneakers, boots or sandals; the subject wears only the selected socks.');
+        else f.push('Legwear: do not add socks, stockings or legwear; the subject wears only the selected shoes.');
+        L.push(f.join(' '));
+      }
       if (S) L.push('Pose: follow the pose sketches in ' + rS + ': ' + poses.map(p => desc(p.id, p.ai, 'en')).join('; ') +
         '. Use the sketches only for body posture, weight, limb placement and camera angle; never draw sketch lines, joint circles or guide marks.');
       else if (photo) L.push('Pose: keep the original pose, framing and camera angle of image 1.');
@@ -415,9 +424,16 @@
       L.push(photo
         ? '人物：照片中的人。严格保留其面部、身份特征、发型、肤色与身材比例，必须一眼认出是同一位成年人。'
         : '人物：一位成年时装模特，姿势与体型参考第 1 张白模。始终为成年人比例。');
-      if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、颜色、面料、图案、叠穿、鞋袜与配饰' +
+      if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、颜色、面料、图案与叠穿' +
         (garments.length ? '：' + garments.map(g => `${g.slotName || g.slot} ${g.name}`).join('；') : '') +
-        '。完全替换原有衣物，不要画出人台或空白身体。');
+        '。完全替换原有衣物，只使用所选服装类别，不要自行增加额外层次或配饰，不要画出人台或空白身体。');
+      if (noShoes || noSocks) {
+        let f = [];
+        if (noShoes && noSocks) f.push('鞋袜：人物赤脚，不穿袜子、长袜或鞋子。不要生成运动鞋、靴子、凉鞋、拖鞋或任何鞋类。');
+        else if (noShoes) f.push('鞋子：不要生成鞋子、运动鞋、靴子或凉鞋；人物只穿所选袜子。');
+        else f.push('袜子：不要生成袜子、长袜或腿部服饰；人物只穿所选鞋子。');
+        L.push(f.join(''));
+      }
       if (S) L.push('姿势：参考' + rS + '的线稿：' + poses.map(p => desc(p.id, p.ai, 'zh')).join('；') +
         '。线稿只用于提取身体姿态、重心、四肢位置和镜头角度，不要画出线条、关节圆或辅助线。');
       else if (photo) L.push('姿势：保持第 1 张照片的姿势、构图和拍摄角度。');

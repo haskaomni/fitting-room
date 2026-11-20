@@ -122,6 +122,19 @@ async function lookPic(map){
  await Promise.all(items.map((item,index)=>drawItem(ctx,item,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell)));
  return cv.toDataURL();
 }
+async function zoomItem(it){
+ const body=modal('放大浏览 · '+it.name);
+ body.append(el('p','正在读取图片…','muted'));
+ try{
+  const src=await itemData(it);
+  const a=el('div',undefined,'actions');
+  a.append(button('选用此单品',async()=>{await change(s=>{chooseItem(s,it)});finish('已选用「'+it.name+'」')},'primary'));
+  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot],'muted'),a);
+ }catch(e){
+  body.replaceChildren(el('p',e.message,'notice'));
+  throw e;
+ }
+}
 function slotButton(k,item){
  const active=tab==='items'&&slot===k;
  const b=button('',e=>{
@@ -164,7 +177,7 @@ async function render(){
  none.setAttribute('aria-label',slotNames[slot]+'：无');
  none.setAttribute('aria-pressed',String(!items[slot]));
  grid.append(none);
- for(const i of allItems().filter(i=>i.slot===slot)){const b=card(i.name,i.origin,state.map[slot]===i.id,()=>change(s=>{chooseItem(s,i)}));grid.append(b);itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message))}
+ for(const i of allItems().filter(i=>i.slot===slot)){const cell=el('div',undefined,'item-cell'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>change(s=>{chooseItem(s,i)}));cell.append(b,button('放大浏览',()=>zoomItem(i),'zoom-btn'));grid.append(cell);itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message))}
  const i=items[slot];if(i){const desc=el('div');desc.append(el('small','已选'+slotNames[slot]),el('b',i.name));const controls=el('div',undefined,'item-actions');controls.append(button('移除',()=>clearSlot(i.slot)));p.append(row(desc,controls,'detail'))}
  }else if(tab==='looks'){const looks=state.looks;p.append(row(el('h3','我的套装'),el('small',looks.length+' 套')));if(!looks.length)p.append(el('p','还没有保存套装。调整好搭配后点「另存套装」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)

@@ -74,3 +74,8 @@ details.raw{margin-top:12px;font-size:13px}details.raw summary{cursor:pointer;co
 .notice.good{color:#2f6b4f}
 
 .look-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.item-cell{display:grid;gap:4px;min-width:0}
+.item-cell .card{width:100%}
+.zoom-btn{justify-self:end;font-size:12px;padding:3px 9px;border-radius:20px;color:#6b4a52}
+.zoom-btn:hover{border-color:#a36a78;background:#fff6f8}
+.zoom-preview{max-height:70vh}

@@ -1,0 +1,27 @@
+# 第三方素材与代码说明
+
+本项目在原「试衣间 · 虚拟衣橱」基础上，移植了 [PoseWear](https://github.com/atuizz/posewear) 的部分能力。
+
+## 代码
+
+- PoseWear：MIT License。移植内容包括姿势描述、试穿提示词合成、减少误拦截的文本改写、OpenAI / Gemini / 豆包 Seedream / 自定义中转的请求适配。移植后按本项目的静态页面结构做了裁剪和改写。
+- 原「试衣间 · 虚拟衣橱」：沿用其原有代码与预设素材。
+
+## 姿势图片
+
+- 来源：PoseWear 接入的 [AI Pose Gallery](https://ai-pose-gallery.pages.dev/)，作者 [@giaaibusi](https://x.com/giaaibusi)。
+- 本包只导入 PoseWear 默认公开的非成人向姿势：98 组、每组 5 个角度，共 490 张。成人向、双人互动类姿势未导入。
+- 图片版权归原作者所有，**不在 MIT 许可范围内**。如需转载、商用或二次分发，请先联系原作者并以原站说明为准。
+- 重新导入方式（需要 Python 3 和 Pillow）：
+
+  ```sh
+  pip install pillow
+  python3 scripts/import-poses.py /path/to/posewear
+  ```
+
+  脚本会读取 PoseWear `dist/assets/poses.*.json` 和 `dist/p/i`、`dist/p/t`，重新生成 `dist/poses/`。
+
+## 其他
+
+- 原试衣间的预设单品图、白模和预生成示例图沿用原项目素材。
+- 本项目不包含任何 API Key。用户在「生成设置」中填写的密钥默认保存在浏览器 localStorage，可在设置里随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。

@@ -1,0 +1,355 @@
+const $=s=>document.querySelector(s), el=(tag,txt,cls)=>{const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node};
+const slotNames={hair:'发型',dress:'连衣裙',outer:'外套',top:'上衣',bottom:'下装',socks:'袜子',shoes:'鞋子'};
+const uploadKind={hair:'hair',dress:'dress',outer:'outer',top:'shirt',bottom:'skirt',socks:'socks',shoes:'sneaker'};
+const colors={'浅蓝':'#a9cbdc','象牙白':'#f3eee2','豆沙粉':'#c99397','墨绿':'#708b7d','炭灰':'#4d4b4c'};
+const seedItems=[
+ ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
+ ['noir','黑色无袖连衣裙','dress','dress'],['floral','雾蓝碎花裙','dress','dress'],['dots','红色波点吊带裙','dress','dress'],
+ ['camel','驼色短西装','outer','outer'],['jacket','靛蓝牛仔夹克','outer','outer'],['cream','奶油白针织开衫','outer','outer'],
+ ['iv','象牙白长袖衬衫','top','shirt','象牙白','长袖'],['bl','浅蓝短袖衬衫','top','shirt','浅蓝','短袖'],['pk','豆沙粉圆领衫','top','tee','豆沙粉','短袖'],
+ ['sk','炭灰百褶裙','bottom','skirt','炭灰'],['tr','墨绿直筒裤','bottom','trousers','墨绿'],
+ ['jeans','蓝色直筒牛仔裤','bottom','jeans'],
+ ['rib','白色罗纹短袜','socks','socks'],['knee','炭灰过膝袜','socks','socks'],['ruffle','浅粉花边短袜','socks','socks'],
+ ['mary','酒红玛丽珍鞋','shoes','mary'],
+ ['wh','白色运动鞋','shoes','sneaker','象牙白'],['gr','灰色休闲鞋','shoes','sneaker','炭灰']
+].map(([id,name,slot,kind,tone,sleeve])=>({id,name,slot,kind,tone,color:colors[tone],sleeve,photo:'catalog/'+id+'.webp',origin:'预设'}));
+const defaultMap={top:'iv',bottom:'sk',shoes:'wh'};
+const DEFAULT_POSE={id:'full_single_P017',ai:0};
+const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',extra:'',neutral:true};
+const defaultApi={...PoseLib.DEFAULT_API};
+const KEY_STORE='fitting-room-api-key';
+function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
+function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
+let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日常',...defaultPoseState,api:{...defaultApi}},db,tab='items',slot='top',busy=false,key='',dialogNo=0;
+let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',poseScroll=0;
+const uid=()=>crypto.randomUUID(), allItems=()=>[...seedItems,...state.items], byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
+function chooseItem(s,item){
+ if(s.map[item.slot]===item.id)return;
+ s.map[item.slot]=item.id;
+ s.name='自由搭配';
+}
+function clearSlot(k){
+ return change(s=>{
+  if(!(k in s.map))return;
+  delete s.map[k];
+  s.name='自由搭配';
+ });
+}
+function clearSlots(){
+ if(!Object.values(current()).some(Boolean))return Promise.resolve();
+ return change(s=>{s.map={};s.name='自由搭配'}).then(()=>toast('已清空所有槽位'));
+}
+function sample(map){if(map.hair||map.dress||map.outer||map.socks||map.bottom!=='sk'||map.shoes!=='wh')return '';const it=byId(map.top);if(it?.id==='iv')return 'ivory.webp';if(it?.id==='bl'||(!it?.photo&&it?.kind==='shirt'&&it.tone==='浅蓝'&&it.sleeve==='短袖'&&it.origin==='款式草图'))return 'blue.webp';return ''}
+function openDb(){return new Promise((res,rej)=>{const req=indexedDB.open('fitting-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
+function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').objectStore('studio').get('wardrobe');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+let writes=Promise.resolve();
+function change(fn){const task=writes.then(async()=>{const next=structuredClone(state);fn(next);await new Promise((res,rej)=>{const tx=db.transaction('studio','readwrite');tx.oncomplete=res;tx.onabort=()=>rej(Error('保存失败，请检查浏览器存储空间。'));tx.objectStore('studio').put(next,'wardrobe')});state=next;render()});writes=task.catch(()=>{});return task}
+let timer;function toast(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3200)}
+function button(txt,fn,cls){const b=el('button',txt,cls);b.onclick=e=>Promise.resolve().then(()=>fn(e)).catch(e=>toast(e.message));return b}
+function card(title,sub,selected,fn){const b=button('',fn,'card'+(selected?' selected':''));b.append(el('b',title),el('small',sub));return b}
+function pic(src,alt,cls){const im=el('img');im.src=src;im.alt=alt;if(cls)im.className=cls;return im}
+function canv(w,h){const cv=el('canvas');cv.width=w;cv.height=h;return cv}
+
+function samePoses(a,b){return a.length===b.length&&a.every((p,i)=>p.id===b[i].id&&Number(p.ai)===Number(b[i].ai))}
+function poseById(id){return poseMeta?.poses.find(p=>p.id===id)||null}
+function poseSelIndex(id){return state.poses.findIndex(p=>p.id===id)}
+function selectPose(id,ai){
+ const p=state.poses[0];
+ if(p&&p.id===id&&Number(p.ai)===Number(ai))return Promise.resolve();
+ return change(s=>{s.poses=[{id,ai:Number(ai)||0}]});
+}
+function setPoseAngle(id,ai){const i=poseSelIndex(id);if(i<0)return Promise.resolve();return change(s=>{s.poses[i].ai=Number(ai)||0})}
+function poseCard(p,refresh){
+ const i=poseSelIndex(p.id),selected=i>=0,ai=selected?state.poses[i].ai:0,a=p.angles[ai]||p.angles[0];
+ const card=el('div',undefined,'pose-card'+(selected?' selected':''));
+ card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-pressed',String(selected));card.setAttribute('aria-label',p.zh+'，'+(selected?'已选':'未选'));
+ const thumb=pic(a.thumb,p.zh,'pose-thumb');thumb.loading='lazy';card.append(thumb,el('b',p.zh),el('small',p.line+' · '+p.cat));
+ const sel=select(p.angles.map((x,j)=>[String(j),x.zh]),String(ai));sel.className='pose-angle';sel.setAttribute('aria-label',p.zh+' 角度');
+ sel.onclick=e=>e.stopPropagation();
+ sel.onchange=e=>{e.stopPropagation();(selected?setPoseAngle(p.id,+sel.value):selectPose(p.id,+sel.value)).then(refresh,e=>toast(e.message))};
+ card.append(sel);
+ const act=()=>{selectPose(p.id,selected?state.poses[i].ai:0).then(refresh,e=>toast(e.message))};
+ card.onclick=act;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}};
+ return card;
+}
+function renderSelectedPoses(box,refresh){
+ box.replaceChildren();
+ if(!state.poses.length){box.append(el('p','还没有选择姿势。','muted'));return}
+ for(const p of state.poses){
+  const it=poseById(p.id);if(!it)continue;const a=it.angles[p.ai]||it.angles[0];
+  const row=el('div',undefined,'pose-selected-row');
+  row.append(pic(a.thumb,it.zh,'pose-selected-thumb'));
+  const copy=el('div',undefined,'pose-selected-copy');copy.append(el('b',it.zh),el('small',it.line+' · '+it.cat));row.append(copy);
+  const sel=select(it.angles.map((x,j)=>[String(j),x.zh]),String(p.ai));sel.className='pose-angle';sel.onchange=()=>setPoseAngle(p.id,+sel.value).then(refresh,e=>toast(e.message));row.append(sel);
+  box.append(row);
+ }
+}
+function poseLibraryView(container,opts={}){
+ if(!poseMeta){container.append(el('p','姿势库加载中…','empty'));return()=>{}}
+ if(poseLoadError){container.append(el('p','姿势库无法读取：'+poseLoadError,'empty'));return()=>{}}
+ const selectedBox=el('div',undefined,'pose-selected');
+ const tools=el('div',undefined,'pose-tools');
+ const q=input('search',poseQuery);q.placeholder='搜索姿势，例如：站姿、坐、可爱';q.className='pose-search';
+ const lines=el('div',undefined,'chips pose-lines');
+ const names=['全部',...new Set(poseMeta.poses.map(p=>p.line))];
+ for(const name of names)lines.append(button(name,()=>{poseLine=name;refresh()},'chip'+(poseLine===name?' active':'')));
+ const grid=el('div',undefined,'pose-grid');grid.onscroll=()=>{poseScroll=grid.scrollTop};
+ tools.append(q,lines);container.append(selectedBox,tools,grid);
+ function refresh(){
+  renderSelectedPoses(selectedBox,refresh);
+  const query=poseQuery.trim().toLowerCase();
+  const list=poseMeta.poses.filter(p=>(poseLine==='全部'||p.line===poseLine)&&(!query||[p.id,p.no,p.zh,p.en,p.cat,p.line].join(' ').toLowerCase().includes(query)));
+  grid.replaceChildren(...(list.length?list.map(p=>poseCard(p,refresh)):[el('p','没有匹配的姿势。','empty')]));
+  [...lines.children].forEach(b=>b.classList.toggle('active',b.textContent===poseLine));
+  grid.scrollTop=poseScroll;
+  if(opts.onChange)opts.onChange();
+ }
+ q.oninput=()=>{poseQuery=q.value;refresh()};
+ refresh();return refresh;
+}
+function renderPoseTab(p){
+ const cur=state.poses[0];
+ p.append(row(el('h3','姿势参考'),el('small',cur?'已选 1 个':'未选')));
+ p.append(el('p','选择一个线稿姿势作为 AI 试穿的身体姿态参考。全身·标准适合全身试穿，上半身姿势会生成半身构图。','muted'));
+ poseLibraryView(p,{onChange:()=>{}});
+}
+async function lookPic(map){
+ const photo=sample(map);
+ if(photo)return photo;
+ const items=Object.values(current(map)).filter(Boolean);
+ const columns=items.length>3?3:2,cell=160;
+ const cv=canv(columns*cell,Math.max(1,Math.ceil(items.length/columns))*cell),ctx=cv.getContext('2d');
+ await Promise.all(items.map((item,index)=>drawItem(ctx,item,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell)));
+ return cv.toDataURL();
+}
+function slotButton(k,item){
+ const active=tab==='items'&&slot===k;
+ const b=button('',e=>{
+  if(e&&e.button!==0)return;
+  slot=k;
+  tab='items';
+  render();
+  if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'});
+ },'slot slot-'+k+(active?' sel':''));
+ b.title='左键选择，中键清空';
+ b.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+ b.addEventListener('auxclick',e=>{
+  if(e.button!==1)return;
+  e.preventDefault();e.stopPropagation();
+  if(!item)return;
+  clearSlot(k).then(()=>toast('已清空'+slotNames[k]+'槽位')).catch(err=>toast(err.message));
+ });
+ b.setAttribute('aria-pressed',String(active));
+ b.setAttribute('aria-label','选择'+slotNames[k]+'，当前'+(item?.name||'无'));
+ const thumb=el('span',item?'':'—','slot-thumb'+(item?'':' placeholder')),label=el('span',undefined,'slot-copy');
+ label.append(el('small',slotNames[k]),el('strong',item?.name||'无'));
+ b.append(thumb,label);
+ if(item)itemData(item).then(src=>thumb.append(pic(src,''))).catch(e=>toast(e.message));
+ return b;
+}
+function row(a,b,cls='panel-title'){const r=el('div',undefined,cls);r.append(a,b);return r}
+async function render(){
+ const items=current(),cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null,hasItems=Object.values(items).some(Boolean);
+ $('.mannequin').src=pa?.src||'mannequin.webp';
+ $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):''));
+ $('#look-name').textContent=state.name;
+ $('#save-look').disabled=$('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
+ $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+ const p=$('#panel');p.replaceChildren();const grid=el('div',undefined,'grid');
+ if(tab==='items'){
+ const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('＋ 添加单品',()=>addForm())),grid);
+ const activeSlot=slot;
+ const none=button('无',()=>clearSlot(activeSlot),'none-choice');
+ none.setAttribute('aria-label',slotNames[slot]+'：无');
+ none.setAttribute('aria-pressed',String(!items[slot]));
+ grid.append(none);
+ for(const i of allItems().filter(i=>i.slot===slot)){const b=card(i.name,i.origin,state.map[slot]===i.id,()=>change(s=>{chooseItem(s,i)}));grid.append(b);itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message))}
+ const i=items[slot];if(i){const desc=el('div');desc.append(el('small','已选'+slotNames[slot]),el('b',i.name));const controls=el('div',undefined,'item-actions');controls.append(button('移除',()=>clearSlot(i.slot)));p.append(row(desc,controls,'detail'))}
+ }else if(tab==='looks'){const looks=state.looks;p.append(row(el('h3','我的套装'),el('small',looks.length+' 套')));if(!looks.length)p.append(el('p','还没有保存套装。调整好搭配后点「另存套装」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
+ }else if(tab==='pose'){renderPoseTab(p)
+ }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const b=card(h.name,h.mode,false,()=>recordForm(h));b.prepend(pic(h.result,h.name));grid.append(b)}}}
+}
+function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
+function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}
+$('#close').onclick=closeModal;$('#modal').oncancel=e=>{if(busy)e.preventDefault();else dialogNo++};
+function field(body,label,node){const l=el('label',label);node.id=uid();l.htmlFor=node.id;body.append(l,node);return node}
+function input(type='text',value=''){const i=el('input');i.type=type;i.value=value;return i}
+function select(opts,value){const s=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;s.append(o)}s.value=value;return s}
+function submit(body,label,fn){const msg=el('div','','notice');msg.setAttribute('role','status');const b=button(label,async()=>{if(busy)return;busy=true;const old=b.textContent;b.textContent='处理中…';b.disabled=true;$('#close').disabled=true;msg.textContent='';const id=dialogNo;
+ try{await fn(msg)}catch(e){if(dialogNo===id)msg.textContent=e.message}finally{busy=false;b.disabled=false;b.textContent=old;$('#close').disabled=false}},'primary');const a=el('div',undefined,'actions submit-actions');a.append(b);body.append(msg,a);return b}
+function finish(t){$('#modal').close();dialogNo++;toast(t)}
+async function readPhoto(file){if(!file)throw Error('请先选择一张照片。');if(file.size>25*1024*1024)throw Error('请选择小于 25 MB 的图片。');const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,1400/Math.max(im.width,im.height));const cv=canv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9)}finally{imageCache.delete(url);URL.revokeObjectURL(url)}}
+function filePicker(body,title){const f=input('file');f.accept='image/*';return field(body,title,f)}
+function pastedImage(data){
+ return Array.from(data?.items||[]).find(i=>i.kind==='file'&&i.type.startsWith('image/'))?.getAsFile();
+}
+function addForm(initial){
+ const target=slot,body=modal('添加单品 · '+slotNames[target]);
+ const file=filePicker(body,'从文件选择图片');
+ const paste=button('从剪贴板粘贴',async()=>{
+  if(!navigator.clipboard?.read){status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片。';return}
+  try{
+   const entries=await navigator.clipboard.read();
+   for(const entry of entries){
+    const type=entry.types.find(t=>t.startsWith('image/'));
+    if(type){receive(await entry.getType(type));return}
+   }
+   status.textContent='剪贴板里没有图片，请先复制图片或截图。';
+  }catch{status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片，或选择图片文件。'}
+ },'paste-button');
+ const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
+ const preview=el('div'),name=field(body,'单品名称',input());
+ body.insertBefore(paste,name.previousElementSibling);
+ body.insertBefore(status,name.previousElementSibling);
+ body.insertBefore(preview,name.previousElementSibling);
+ let photo='',seq=0,autoName='';
+ function receive(blob){
+  const batch=++seq;photo='';preview.replaceChildren();save.disabled=true;
+  if(!blob)return;
+  status.textContent='正在读取图片…';
+  readPhoto(blob).then(src=>{
+   if(batch!==seq)return;
+   photo=src;preview.append(pic(src,'待添加的单品','preview add-preview'));
+   if(!name.value.trim()||name.value===autoName){
+    autoName=blob.name?.replace(/\.[^.]+$/,'')||'我的'+slotNames[target];name.value=autoName;
+   }
+   save.disabled=false;status.textContent='已载入图片，可重新选择或粘贴替换。';
+  }).catch(e=>{if(batch===seq)status.textContent=e.message});
+ }
+ $('#modal').onpaste=e=>{
+  const blob=pastedImage(e.clipboardData);
+  if(blob){e.preventDefault();e.stopPropagation();file.value='';receive(blob)}
+ };
+ file.onchange=()=>{if(file.files[0])receive(file.files[0])};
+ const save=submit(body,'保存并选用',async()=>{
+  const n=name.value.trim();if(!photo||!n)throw Error('请添加图片并填写单品名称。');
+  const it={id:uid(),slot:target,name:n,photo,origin:'我的单品',kind:uploadKind[target],color:'#efe7d6'};
+  await change(s=>{s.items.push(it);chooseItem(s,it)});finish('单品已保存');
+ });
+ save.disabled=true;
+ if(initial)receive(initial);
+}
+document.addEventListener('paste',e=>{
+ if($('#modal').open||tab!=='items'||e.target.closest?.('input,textarea,[contenteditable=true]'))return;
+ const blob=pastedImage(e.clipboardData);
+ if(blob){e.preventDefault();addForm(blob)}
+});
+function saveLook(){const body=modal('另存为我的套装'),map={...state.map},n=field(body,'套装名称',input('text',state.name==='自由搭配'?'我的新搭配':state.name+' · 我的搭配'));n.select();submit(body,'保存套装',async()=>{const name=n.value.trim();if(!name)throw Error('请填写套装名称。');await change(s=>{s.looks.unshift({id:uid(),name,map,poses:state.poses.map(p=>({...p})),style:state.style,origin:'我的套装'});s.name=name});tab='looks';render();finish('套装已保存')})}
+function settings(){
+ const body=modal('生成设置');
+ body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));
+ const api={...defaultApi,...(state.api||{})};
+ const prov=field(body,'服务商',select(Object.entries(PoseLib.PROV).map(([k,v])=>[k,v.name]),api.prov));
+ const base=field(body,'Base URL（留空使用官方地址）',input('text',api.base));
+ const keyLabel=el('label','API Key');const k=input('password',key||state.apiKey||getStoredKey());k.autocomplete='off';k.id=uid();keyLabel.htmlFor=k.id;
+ const show=button('显示',()=>{k.type=k.type==='password'?'text':'password';show.textContent=k.type==='password'?'显示':'隐藏'},'key-show');
+ const keyRow=el('div',undefined,'key-row');keyRow.append(k,show);body.append(keyLabel,keyRow);
+ const model=field(body,'模型',input('text',api.model));
+ const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);body.append(dl);
+ const proto=field(body,'接口协议（自定义中转）',select([['edits','images/edits（multipart）'],['json','images/generations（JSON 多图）']],api.proto));
+ const fieldName=field(body,'图片字段名（自定义 edits）',select([['image[]','image[]'],['image','image']],api.field));
+ const proxyLabel=el('label',undefined,'check-row');const proxy=el('input');proxy.type='checkbox';proxy.checked=!!api.proxy;proxyLabel.append(proxy,el('span','通过本站 /api/proxy 转发（解决 CORS）'));body.append(proxyLabel,el('p','代理需要服务端支持：本地用 server.py，Cloudflare Pages 用 functions/api/proxy.js。','muted'));
+ const remLabel=el('label',undefined,'check-row');const rem=el('input');rem.type='checkbox';rem.checked=true;remLabel.append(rem,el('span','在本机保存密钥（localStorage）'));body.append(remLabel);
+ const msg=el('div','','notice');msg.setAttribute('role','status');body.append(msg);
+ const row=el('div',undefined,'actions');
+ function sync(){const P=PoseLib.PROV[prov.value]||PoseLib.PROV.openai;base.placeholder=P.base||'https://你的中转地址/v1';model.placeholder=P.model;dl.replaceChildren(...P.models.map(m=>{const o=el('option');o.value=m;return o}));proto.disabled=prov.value!=='custom';fieldName.disabled=!(prov.value==='custom'&&proto.value==='edits');if(prov.value==='seedream')proxy.checked=true}
+ prov.onchange=()=>{base.value='';model.value='';sync()};proto.onchange=sync;sync();
+ row.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
+ row.append(button('清除密钥',async()=>{k.value='';setStoredKey('');await change(s=>{delete s.apiKey});key='';msg.className='notice good';msg.textContent='已清除密钥'}));
+ body.append(row);
+ submit(body,'应用设置',async()=>{
+  const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
+  if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');
+  const kk=k.value.trim();
+  if(rem.checked&&kk)setStoredKey(kk);else setStoredKey('');
+  await change(s=>{s.api=nextApi;delete s.apiKey});
+  key=kk;
+  finish(kk?'API 设置已保存':'已保存设置（未填写密钥）');
+ });
+}
+async function aiGenerate(sources,prompt,opts={}){
+ const k=key||state.apiKey||getStoredKey();
+ if(!k)throw Error('请先在「生成设置」填写 API Key。');
+ const images=[];
+ try{for(const src of sources){if(!src)continue;const blob=src instanceof Blob?src:await(await fetch(src)).blob();images.push(blob)}}
+ catch(e){throw Error('参考图读取失败：'+(e.message||'请检查图片是否可用'))}
+ let r;
+ try{r=await PoseLib.genOnce({cfg:state.api,key:k,images,prompt,aspect:opts.aspect||'2:3',signal:opts.signal||(typeof AbortSignal.timeout==='function'?AbortSignal.timeout(300000):undefined)})}
+ catch(e){throw Error(PoseLib.nice(e))}
+ return {data:await PoseLib.blobToDataURL(r.blob),warn:r.warn};
+}
+function tryForm(){
+ if(!Object.values(state.map).some(byId)){toast('请先选择至少一件单品');return}
+ const body=modal('试穿这套搭配'),map={...state.map},name=state.name;
+ const area=el('div');body.append(area);
+ let promptText=null,styleSel=null,langSel=null,extra=null,aspectSel=null,neutral=null,promptDirty=false,currentPrompt='';
+ function opt(label,node){const w=el('div',undefined,'opt');const l=el('label',label);node.id=uid();l.htmlFor=node.id;w.append(l,node);return w}
+ function buildPrompt(){
+  const selected=Object.values(current(map)).filter(Boolean).map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot]}));
+  const raw=PoseLib.compose({poses:state.poses,garments:selected,person:'mannequin',style:styleSel.value,keepBg:false,lang:langSel.value,extra:extra.value});
+  return {raw,final:neutral.checked?PoseLib.neutralize(raw,langSel.value):raw};
+ }
+ function refreshPrompt(force=false){
+  if(!promptText||!styleSel)return;
+  const r=buildPrompt();currentPrompt=r.final;
+  if(force||!promptDirty)promptText.value=r.final;
+ }
+ const act=submit(body,'生成真人试穿图',async msg=>{
+  const selected=Object.values(current(map)).filter(Boolean);
+  const imgs=await Promise.all(selected.map(itemData));
+  const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
+  if(!promptDirty)refreshPrompt(true);
+  const prompt=promptText.value.trim();if(!prompt)throw Error('请填写试穿提示词，或点击「重新生成提示词」。');
+  msg.textContent='正在生成真人试穿图，完成后会保存到试穿记录。';
+  const r=await aiGenerate(['mannequin.webp',...imgs,...poseImgs],prompt,{aspect:aspectSel.value});
+  const h={id:uid(),name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,source:'mannequin.webp',result:r.data,mode:'AI 真人试穿',at:Date.now(),items:selected.map(i=>({id:i.id,name:i.name,slot:i.slot}))};
+  await change(s=>{s.history.unshift(h);s.style=styleSel.value;s.promptLang=langSel.value;s.aspect=aspectSel.value;s.extra=extra.value;s.neutral=neutral.checked});tab='history';render();recordForm(h);
+  if(r.warn)toast(r.warn);
+ });
+ const cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null;
+ if(pn)area.append(el('p','当前姿势：'+pn.zh+(pa?' · '+pa.zh:''),'muted'));
+ area.append(el('p','将使用当前白模、所选姿势和单品生成真人试穿图。','muted'));
+ const opts=el('div',undefined,'opt-grid');
+ styleSel=select(PoseLib.STYLES.map(s=>[s[0],s[1]]),(state.style&&state.style!=='keep')?state.style:'studio');
+ langSel=select([['en','英文（推荐）'],['zh','中文']],state.promptLang||'en');
+ aspectSel=select(PoseLib.ASPECTS,state.aspect||'2:3');
+ opts.append(opt('画面风格',styleSel),opt('画幅',aspectSel),opt('提示词语言',langSel));area.append(opts);
+ const checks=el('div',undefined,'checks');
+ const nLabel=el('label',undefined,'check-row');neutral=el('input');neutral.type='checkbox';neutral.checked=state.neutral!==false;nLabel.append(neutral,el('span','减少误拦截（发送前改写为中性电商描述）'));
+ checks.append(nLabel);area.append(checks);
+ extra=el('textarea');extra.value=state.extra||'';extra.placeholder='补充要求，例如：保留原来的发型和妆容；不要改变背景。';field(area,'补充要求（可选）',extra);
+ promptText=el('textarea');promptText.className='prompt-box';promptText.rows=8;promptText.oninput=()=>{promptDirty=true};
+ const promptActions=el('div',undefined,'actions');
+ promptActions.append(button('重新生成提示词',()=>{promptDirty=false;refreshPrompt(true);toast('已按当前选择重新生成')}),button('复制',()=>{navigator.clipboard?.writeText(promptText.value).then(()=>toast('提示词已复制')).catch(()=>toast('复制失败，请手动选择文本'))}));
+ styleSel.onchange=()=>refreshPrompt();[langSel,aspectSel,neutral].forEach(n=>n.onchange=()=>refreshPrompt());extra.oninput=()=>refreshPrompt();
+ const promptDetails=el('details',undefined,'prompt-details');
+ promptDetails.append(el('summary','试穿提示词（自动合成，可编辑）'),promptText,promptActions);
+ area.append(promptDetails);refreshPrompt(true);
+}
+function recordForm(h){
+ const body=modal(h.name);
+ body.append(pic(h.result,h.mode,'preview history-img'),el('p',h.mode+' · '+new Date(h.at).toLocaleString('zh-CN'),'muted'),el('h3','当时的搭配'));
+ for(const it of h.items||[])body.append(el('p',slotNames[it.slot]+' · '+it.name));
+ if(h.mode==='AI 真人试穿'&&h.poses?.length){body.append(el('h3','姿势参考'));for(const p of h.poses)body.append(el('p',PoseLib.desc(p.id,p.ai,'zh')||('姿势 '+p.id)))}
+ if(h.prompt){const d=el('details',undefined,'raw');const pre=el('pre');pre.textContent=h.prompt;d.append(el('summary','查看当时的提示词'),pre);body.append(d)}
+ const a=el('div',undefined,'actions');
+ a.append(button('载入这套搭配',async()=>{await change(s=>{s.map={...h.map};s.name=h.name;if(Array.isArray(h.poses))s.poses=h.poses.map(p=>({...p}));if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});tab='items';render();finish('已载入记录中的搭配')},'primary'));
+ body.append(a);
+}
+$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#save-look').onclick=saveLook;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+(async()=>{
+ try{poseMeta=await PoseLib.load()}catch(e){poseMeta={poses:[]};poseLoadError=e.message}
+ try{
+  db=await openDb();
+  const saved=await read();
+  if(saved)state={...state,...saved,map:{...state.map,...(saved.map||{})},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
+  if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
+  if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
+  delete state.model;
+  const storedKey=getStoredKey();
+  if(!storedKey&&state.apiKey){setStoredKey(state.apiKey);key=state.apiKey}else{key=storedKey||state.apiKey||''}
+  delete state.apiKey;
+  await render();
+ }catch(e){$('#panel').textContent='衣橱无法读取。请允许浏览器存储后刷新。'}
+})();

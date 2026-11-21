@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s), el=(tag,txt,cls)=>{const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node};
-const slotNames={hair:'发型',dress:'连衣裙',outer:'外套',top:'上衣',bottom:'下装',socks:'袜子',shoes:'鞋子'};
-const uploadKind={hair:'hair',dress:'dress',outer:'outer',top:'shirt',bottom:'skirt',socks:'socks',shoes:'sneaker'};
+const slotNames={portrait:'人像',hair:'发型',dress:'连衣裙',outer:'外套',top:'上衣',bottom:'下装',socks:'袜子',shoes:'鞋子'};
+const uploadKind={portrait:'portrait',hair:'hair',dress:'dress',outer:'outer',top:'shirt',bottom:'skirt',socks:'socks',shoes:'sneaker'};
 const seedItems=[
  ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
  ['noir','黑色无袖连衣裙','dress','dress'],['floral','雾蓝碎花裙','dress','dress'],['dots','红色波点吊带裙','dress','dress'],
@@ -14,7 +14,7 @@ const seedItems=[
 ].map(([id,name,slot,kind])=>({id,name,slot,kind,photo:'catalog/'+id+'.webp',origin:'预设'}));
 const defaultMap={top:'iv',bottom:'sk',shoes:'wh'};
 const DEFAULT_POSE={id:'full_single_P017',ai:0};
-const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',extra:'',neutral:true};
+const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',neutral:true};
 const defaultApi={...PoseLib.DEFAULT_API};
 const KEY_STORE='fitting-room-api-key';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
@@ -22,7 +22,8 @@ function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localSt
 let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日常',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
 let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',poseScroll=0;
 let tryQueue=[],tryRunning=false;
-const uid=()=>crypto.randomUUID(), allItems=()=>[...seedItems,...state.items], itemRank=i=>i.origin==='预设'?0:(i.createdAt||1), byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
+const seedPortraits=window.PORTRAIT_ITEMS||[];
+const uid=()=>crypto.randomUUID(), allItems=()=>[...seedItems,...seedPortraits,...state.items], itemRank=i=>i.origin==='预设'?0:(i.createdAt||1), byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
 function chooseItem(s,item){
  if(item.status&&item.status!=='ready')return;
  if(s.map[item.slot]===item.id)return;
@@ -40,7 +41,7 @@ function clearSlots(){
  if(!Object.values(current()).some(Boolean))return Promise.resolve();
  return change(s=>{s.map={};s.name='自由搭配'}).then(()=>toast('已清空所有槽位'));
 }
-function sample(map){if(map.hair||map.dress||map.outer||map.socks||map.bottom!=='sk'||map.shoes!=='wh')return '';const it=byId(map.top);if(it?.id==='iv')return 'ivory.webp';if(it?.id==='bl')return 'blue.webp';return ''}
+function sample(map){if(map.portrait||map.hair||map.dress||map.outer||map.socks||map.bottom!=='sk'||map.shoes!=='wh')return '';const it=byId(map.top);if(it?.id==='iv')return 'ivory.webp';if(it?.id==='bl')return 'blue.webp';return ''}
 function openDb(){return new Promise((res,rej)=>{const req=indexedDB.open('fitting-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').objectStore('studio').get('wardrobe');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 let writes=Promise.resolve();
@@ -103,13 +104,14 @@ function renderPoseTab(p){
 async function lookPic(map){
  const photo=sample(map);
  if(photo)return photo;
- const items=Object.values(current(map)).filter(Boolean);
+ const items=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait');
  const columns=items.length>3?3:2,cell=160;
  const cv=canv(columns*cell,Math.max(1,Math.ceil(items.length/columns))*cell),ctx=cv.getContext('2d');
  await Promise.all(items.map((item,index)=>drawItem(ctx,item,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell)));
  return cv.toDataURL();
 }
 function preprocessPrompt(slot){
+ if(slot==='portrait')return `Edit this portrait photo into a clean model reference image. Keep the person's face, identity, hairstyle, skin tone and expression; remove the background and replace it with a clean neutral light-grey studio background. Center the person, natural lighting, no text, no watermark, no border, square 1:1 composition. Do not change the person's identity or facial features.`;
  const kind=PoseLib.SLOT_EN[slot]||'product';
  return `Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style. Do not change the product's design, color, fabric, pattern, material or details. Do not add extra garments or accessories.`;
 }
@@ -139,8 +141,8 @@ async function preprocessItem(id){
  }
 }
 function enqueueTry(job){
- const h={id:uid(),name:job.name,map:job.map,poses:job.poses,style:job.style,aspect:job.aspect,prompt:job.prompt,source:'mannequin.webp',result:'',status:'queued',mode:'AI 真人试穿',at:Date.now(),items:job.items};
- return change(s=>{s.history.unshift(h);if(job.style)s.style=job.style;if(job.promptLang)s.promptLang=job.promptLang;if(job.aspect)s.aspect=job.aspect;if(job.extra!==undefined)s.extra=job.extra;if(job.neutral!==undefined)s.neutral=job.neutral}).then(()=>{
+ const h={id:uid(),name:job.name,map:job.map,poses:job.poses,style:job.style,aspect:job.aspect,prompt:job.prompt,source:job.source||'mannequin.webp',result:'',status:'queued',mode:'AI 真人试穿',at:Date.now(),items:job.items};
+ return change(s=>{s.history.unshift(h);if(job.style)s.style=job.style;if(job.promptLang)s.promptLang=job.promptLang;if(job.aspect)s.aspect=job.aspect;if(job.neutral!==undefined)s.neutral=job.neutral}).then(()=>{
   tryQueue.push({...job,id:h.id});
   toast('已加入试穿队列');
   runTryQueue();
@@ -165,11 +167,12 @@ async function runTryQueue(){
  }
 }
 async function retryHistory(h){
- const selected=Object.values(current(h.map)).filter(Boolean);
- const imgs=await Promise.all(selected.map(itemData));
+ const all=Object.values(current(h.map)).filter(Boolean),portrait=all.find(i=>i.slot==='portrait'),garments=all.filter(i=>i.slot!=='portrait');
+ const imgs=await Promise.all(garments.map(itemData));
+ const source=portrait?await itemData(portrait):'mannequin.webp';
  const poseImgs=(h.poses||[]).map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
- const sources=['mannequin.webp',...imgs,...poseImgs];
- await enqueueTry({name:h.name,map:h.map,poses:h.poses||[],style:h.style,aspect:h.aspect,prompt:h.prompt,sources,items:selected.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:state.promptLang,extra:state.extra,neutral:state.neutral});
+ const sources=[source,...imgs,...poseImgs];
+ await enqueueTry({name:h.name,map:h.map,poses:h.poses||[],style:h.style,aspect:h.aspect,prompt:h.prompt,sources,source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:state.promptLang,neutral:state.neutral});
  finish('已重新加入试穿队列');
 }
 async function zoomItem(it){
@@ -218,7 +221,7 @@ function slotButton(k,item){
 }
 function row(a,b,cls='panel-title'){const r=el('div',undefined,cls);r.append(a,b);return r}
 async function render(){
- const items=current(),cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null,hasItems=Object.values(items).some(Boolean);
+ const items=current(),cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null,hasItems=Object.values(items).some(i=>i&&i.slot!=='portrait');
  $('.mannequin').src=pa?.src||'mannequin.webp';
  $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):''));
  $('#look-name').textContent=state.name;
@@ -366,14 +369,14 @@ async function aiGenerate(sources,prompt,opts={}){
  return {data:await PoseLib.blobToDataURL(r.blob),warn:r.warn};
 }
 function tryForm(){
- if(!Object.values(state.map).some(byId)){toast('请先选择至少一件单品');return}
- const body=modal('试穿这套搭配'),map={...state.map},name=state.name;
+ if(!Object.values(current()).some(i=>i&&i.slot!=='portrait')){toast('请先选择至少一件服装单品');return}
+ const body=modal('试穿这套搭配'),map={...state.map},name=state.name,portrait=byId(map.portrait);
  const area=el('div');body.append(area);
  let promptText=null,styleSel=null,langSel=null,extra=null,aspectSel=null,neutral=null,promptDirty=false,currentPrompt='';
  function opt(label,node){const w=el('div',undefined,'opt');const l=el('label',label);node.id=uid();l.htmlFor=node.id;w.append(l,node);return w}
  function buildPrompt(){
-  const selected=Object.values(current(map)).filter(Boolean).map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot]}));
-  const raw=PoseLib.compose({poses:state.poses,garments:selected,person:'mannequin',style:styleSel.value,keepBg:false,lang:langSel.value,extra:extra.value});
+  const selected=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait').map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot]}));
+  const raw=PoseLib.compose({poses:state.poses,garments:selected,person:portrait?'portrait':'mannequin',style:styleSel.value,keepBg:false,lang:langSel.value,extra:extra.value});
   return {raw,final:neutral.checked?PoseLib.neutralize(raw,langSel.value):raw};
  }
  function refreshPrompt(force=false){
@@ -382,17 +385,18 @@ function tryForm(){
   if(force||!promptDirty)promptText.value=r.final;
  }
  const act=submit(body,'加入试穿队列',async()=>{
-  const selected=Object.values(current(map)).filter(Boolean);
-  const imgs=await Promise.all(selected.map(itemData));
+  const all=Object.values(current(map)).filter(Boolean),garments=all.filter(i=>i.slot!=='portrait');
+  const imgs=await Promise.all(garments.map(itemData));
+  const source=portrait?await itemData(portrait):'mannequin.webp';
   const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
   if(!promptDirty)refreshPrompt(true);
   const prompt=promptText.value.trim();if(!prompt)throw Error('请填写试穿提示词，或点击「重新生成提示词」。');
-  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,sources:['mannequin.webp',...imgs,...poseImgs],items:selected.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:langSel.value,extra:extra.value,neutral:neutral.checked});
+  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:langSel.value,neutral:neutral.checked});
   finish('已加入试穿队列，完成后会保存到试穿记录');
  });
  const cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null;
  if(pn)area.append(el('p','当前姿势：'+pn.zh+(pa?' · '+pa.zh:''),'muted'));
- area.append(el('p','将使用当前白模、所选姿势和单品生成真人试穿图。','muted'));
+ area.append(el('p',portrait?'将使用所选人像、姿势和单品生成真人试穿图。':'将使用当前白模、所选姿势和单品生成真人试穿图。','muted'));
  const opts=el('div',undefined,'opt-grid');
  styleSel=select(PoseLib.STYLES.map(s=>[s[0],s[1]]),(state.style&&state.style!=='keep')?state.style:'studio');
  langSel=select([['en','英文（推荐）'],['zh','中文']],state.promptLang||'en');
@@ -401,7 +405,7 @@ function tryForm(){
  const checks=el('div',undefined,'checks');
  const nLabel=el('label',undefined,'check-row');neutral=el('input');neutral.type='checkbox';neutral.checked=state.neutral!==false;nLabel.append(neutral,el('span','减少误拦截（发送前改写为中性电商描述）'));
  checks.append(nLabel);area.append(checks);
- extra=el('textarea');extra.value=state.extra||'';extra.placeholder='补充要求，例如：保留原来的发型和妆容；不要改变背景。';field(area,'补充要求（可选）',extra);
+ extra=el('textarea');extra.value='';extra.placeholder='补充要求，例如：保留原来的发型和妆容；不要改变背景。';field(area,'补充要求（可选，仅本次生成）',extra);
  promptText=el('textarea');promptText.className='prompt-box';promptText.rows=8;promptText.oninput=()=>{promptDirty=true};
  const promptActions=el('div',undefined,'actions');
  promptActions.append(button('重新生成提示词',()=>{promptDirty=false;refreshPrompt(true);toast('已按当前选择重新生成')}),button('复制',()=>{navigator.clipboard?.writeText(promptText.value).then(()=>toast('提示词已复制')).catch(()=>toast('复制失败，请手动选择文本'))}));
@@ -436,7 +440,7 @@ $('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel
   state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}});
   state.history.forEach(h=>{if(h.status==='queued'||h.status==='running'){h.status='error';h.error='上次生成未完成，请重试'}});
   Object.keys(state.map).forEach(k=>{const it=state.items.find(x=>x.id===state.map[k]);if(it&&it.status&&it.status!=='ready')delete state.map[k]});
-  delete state.model;
+  delete state.model;delete state.extra;
   const storedKey=getStoredKey();
   if(!storedKey&&state.apiKey){setStoredKey(state.apiKey);key=state.apiKey}else{key=storedKey||state.apiKey||''}
   delete state.apiKey;

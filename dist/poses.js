@@ -34,7 +34,7 @@
     ['anime', '动漫插画', 'high-quality anime illustration, clean line art, soft cel shading', '高质量动漫插画，干净线稿，柔和赛璐璐上色']
   ];
 
-  const SLOT_EN = { hair: 'hair', dress: 'dress', outer: 'outerwear', top: 'top', bottom: 'bottom', socks: 'socks', shoes: 'shoes' };
+  const SLOT_EN = { portrait: 'portrait', hair: 'hair', dress: 'dress', outer: 'outerwear', top: 'top', bottom: 'bottom', socks: 'socks', shoes: 'shoes' };
   const ASPECTS = [
     ['2:3', '2:3 竖图（推荐全身）'], ['3:4', '3:4 竖图'], ['1:1', '1:1 方图'],
     ['4:3', '4:3 横图'], ['16:9', '16:9 横图'], ['auto', '自动']
@@ -382,6 +382,7 @@
     const poses = (o.poses || []).filter(p => get(p.id));
     const garments = (o.garments || []).filter(Boolean);
     const photo = o.person === 'photo';
+    const portrait = o.person === 'portrait';
     const style = STYLES.find(s => s[0] === o.style) || STYLES[0];
     const keepBg = !!o.keepBg && photo;
     const extra = String(o.extra || '').trim();
@@ -394,11 +395,13 @@
     const L = [];
 
     if (lang === 'en') {
-      L.push('Fashion ' + (photo ? 'virtual try-on' : 'image generation') + ' using reference images. ' + (rP.charAt(0).toUpperCase() + rP.slice(1)) + ' shows ' + (photo ? 'the person (same individual)' : 'a display mannequin used only for pose and body type') +
+      L.push('Fashion ' + (photo ? 'virtual try-on' : 'image generation') + ' using reference images. ' + (rP.charAt(0).toUpperCase() + rP.slice(1)) + ' shows ' + (photo ? 'the person (same individual)' : portrait ? 'a portrait/face reference for the model' : 'a display mannequin used only for pose and body type') +
         (G ? '; ' + rG + ' show' + (G > 1 ? '' : 's') + ' the selected garment pieces' : '') +
         (S ? '; ' + rS + ' ' + (S > 1 ? 'are pose sketches' : 'is a pose sketch') : '') + '.');
       L.push(photo
         ? 'Subject: the person from image 1. Preserve their face, identity, hairstyle, skin tone and body proportions exactly; they must stay recognisably the same adult.'
+        : portrait
+        ? 'Subject: an adult fashion model matching the face and identity of the person in image 1. Preserve their facial features, hairstyle, skin tone and adult appearance; generate a natural full-body fashion model.'
         : 'Subject: an adult fashion model with the pose and body type shown by the mannequin in image 1. Always adult proportions.');
       if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every selected garment faithfully — cut, color, fabric, pattern and layering' +
         (garments.length ? ': ' + garments.map(g => `${SLOT_EN[g.slot] || g.slot}: ${g.name}`).join('; ') : '') +
@@ -413,16 +416,19 @@
       if (S) L.push('Pose: follow the pose sketches in ' + rS + ': ' + poses.map(p => desc(p.id, p.ai, 'en')).join('; ') +
         '. Use the sketches only for body posture, weight, limb placement and camera angle; never draw sketch lines, joint circles or guide marks.');
       else if (photo) L.push('Pose: keep the original pose, framing and camera angle of image 1.');
+      else if (portrait) L.push('Pose: use a natural standing full-body pose, with the whole body visible.');
       else L.push('Pose: use the pose and body type of the mannequin in image 1.');
       L.push('Look: ' + (keepBg ? 'keep the original background and lighting of image 1; ' : '') + style[2] +
         '. Natural fabric drape with realistic folds and shadows, high detail. No text, no watermark, no borders.');
       if (extra) L.push('Additional: ' + extra);
     } else {
-      L.push('时尚虚拟试穿，使用参考图。' + rP + (photo ? '是人物照片（同一人）' : '是陈列白模，仅用于提供姿势与体型') +
+      L.push('时尚虚拟试穿，使用参考图。' + rP + (photo ? '是人物照片（同一人）' : portrait ? '是人像/面部参考' : '是陈列白模，仅用于提供姿势与体型') +
         (G ? '；' + rG + '是所选服装单品的参考图' : '') +
         (S ? '；' + rS + '是姿势线稿' : '') + '。');
       L.push(photo
         ? '人物：照片中的人。严格保留其面部、身份特征、发型、肤色与身材比例，必须一眼认出是同一位成年人。'
+        : portrait
+        ? '人物：一位成年时装模特，面部与身份特征参考第 1 张人像。保留其五官、发型、肤色与成年人特征，生成自然的全身模特。'
         : '人物：一位成年时装模特，姿势与体型参考第 1 张白模。始终为成年人比例。');
       if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、颜色、面料、图案与叠穿' +
         (garments.length ? '：' + garments.map(g => `${g.slotName || g.slot} ${g.name}`).join('；') : '') +
@@ -437,6 +443,7 @@
       if (S) L.push('姿势：参考' + rS + '的线稿：' + poses.map(p => desc(p.id, p.ai, 'zh')).join('；') +
         '。线稿只用于提取身体姿态、重心、四肢位置和镜头角度，不要画出线条、关节圆或辅助线。');
       else if (photo) L.push('姿势：保持第 1 张照片的姿势、构图和拍摄角度。');
+      else if (portrait) L.push('姿势：使用自然的全身站姿，完整露出全身。');
       else L.push('姿势：沿用第 1 张白模的姿势与体型。');
       L.push('画面：' + (keepBg ? '保留原照片的背景与光线；' : '') + style[3] +
         '。衣物垂坠自然，褶皱阴影真实，高细节。不要文字、水印或边框。');

@@ -21,6 +21,17 @@
 
   脚本会读取 PoseWear `dist/assets/poses.*.json` 和 `dist/p/i`、`dist/p/t`，重新生成 `dist/poses/`。
 
+## 人像图片
+
+- 来源：PoseWear 接入的 [AI Portrait Gallery](https://ai-portrait-gallery.pages.dev/)，作者 [@agi_aibusi](https://x.com/agi_aibusi)，CC0 1.0。
+- 本包导入 37 张预设人像，缩放为 720×900 WebP，放在 `dist/portraits/`，由 `dist/portraits.js` 引用。
+- 人像均为 AI 生成的虚构人物，不要用来冒充真人；原作者希望不要原样批量转载。
+- 重新导入方式（需要 Python 3 和 Pillow）：
+
+  ```sh
+  python3 scripts/import-portraits.py /path/to/posewear-partial/portrait
+  ```
+
 ## 其他
 
 - 原试衣间的预设单品图、白模和预生成示例图沿用原项目素材。

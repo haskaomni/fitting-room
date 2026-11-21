@@ -252,7 +252,7 @@ async function render(){
  }
  }else if(tab==='looks'){const looks=[...state.looks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));p.append(row(el('h3','我的搭配'),el('small',looks.length+' 个')));if(!looks.length)p.append(el('p','还没有保存搭配。调整好搭配后点「另存搭配」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin==='我的套装'?'我的搭配':l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)
- }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));const active=state.history.filter(h=>h.status==='queued'||h.status==='running');if(active.length)p.append(el('p',`试穿队列：${active.filter(h=>h.status==='running').length} 个进行中，${active.filter(h=>h.status==='queued').length} 个等待`,'muted queue-status'));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const b=card(h.name,h.mode,false,()=>recordForm(h));if(done)b.prepend(pic(h.result,h.name));else b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')));grid.append(b)}}}
+ }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));const active=state.history.filter(h=>h.status==='queued'||h.status==='running');if(active.length)p.append(el('p',`试穿队列：${active.filter(h=>h.status==='running').length} 个进行中，${active.filter(h=>h.status==='queued').length} 个等待`,'muted queue-status'));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>recordForm(h));if(done){b.prepend(pic(h.result,h.name));const z=button('',()=>openHistoryGallery(h.id),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='查看大图';z.setAttribute('aria-label','查看大图 '+h.name);box.append(b,z)}else{b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')));box.append(b)}cell.append(box);grid.append(cell)}}}
 }
 function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
 function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}
@@ -414,9 +414,39 @@ function tryForm(){
  promptDetails.append(el('summary','试穿提示词（自动合成，可编辑）'),promptText,promptActions);
  area.append(promptDetails);refreshPrompt(true);
 }
+let historyGallery=null;
+function openHistoryGallery(id){
+ if(typeof lightGallery==='undefined'){toast('图片浏览插件加载失败');return}
+ const items=state.history.filter(h=>(!h.status||h.status==='done')&&h.result).map(h=>({id:h.id,src:h.result}));
+ const index=items.findIndex(x=>x.id===id);
+ if(index<0)return;
+ if(historyGallery){historyGallery.destroy(true);historyGallery=null}
+ historyGallery=lightGallery($('#history-gallery'),{
+  plugins:window.lgZoom?[window.lgZoom]:[],
+  dynamic:true,
+  dynamicEl:items.map(x=>({src:x.src})),
+  speed:300,
+  download:false,
+  counter:false,
+  share:false,
+  fullscreen:false,
+  autoplay:false,
+  progressBar:false,
+  thumbnail:false,
+  rotate:false,
+  flip:false,
+  actualSize:false,
+  showZoomInOutIcons:true,
+  pager:false,
+  closable:true,
+  controls:true,
+  loop:true
+ });
+ historyGallery.openGallery(index);
+}
 function recordForm(h){
  const body=modal(h.name),done=!h.status||h.status==='done';
- if(done)body.append(pic(h.result,h.mode,'preview history-img'),el('p',h.mode+' · '+new Date(h.at).toLocaleString('zh-CN'),'muted'));
+ if(done){const img=pic(h.result,h.mode,'preview history-img');img.title='点击查看大图';img.onclick=()=>{closeModal();openHistoryGallery(h.id)};body.append(img,el('p',h.mode+' · '+new Date(h.at).toLocaleString('zh-CN'),'muted'))}
  else if(h.status==='error')body.append(el('p','生成失败：'+(h.error||'未知错误'),'notice'),el('p','AI 真人试穿 · '+new Date(h.at).toLocaleString('zh-CN'),'muted'));
  else body.append(el('p',h.status==='running'?'正在生成试穿图…':'排队中，等待生成…','muted'));
  body.append(el('h3','当时的搭配'));
@@ -425,6 +455,7 @@ function recordForm(h){
  if(h.prompt){const d=el('details',undefined,'raw');const pre=el('pre');pre.textContent=h.prompt;d.append(el('summary','查看当时的提示词'),pre);body.append(d)}
  const a=el('div',undefined,'actions');
  if(h.status==='error')a.append(button('重试生成',()=>retryHistory(h),'primary'));
+ if(done)a.append(button('查看大图',()=>{closeModal();openHistoryGallery(h.id)}));
  a.append(button('载入这套搭配',async()=>{await change(s=>{s.map={...h.map};s.name=h.name;if(Array.isArray(h.poses))s.poses=h.poses.map(p=>({...p}));if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});tab='items';render();finish('已载入记录中的搭配')},'primary'));
  body.append(a);
 }

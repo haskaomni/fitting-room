@@ -233,7 +233,7 @@ async function render(){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  const p=$('#panel');p.replaceChildren();const grid=el('div',undefined,'grid');
  if(tab==='items'){
- const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('＋ 添加单品',()=>addForm())),grid);
+ const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
  const activeSlot=slot;
  const none=button('无',()=>clearSlot(activeSlot),'none-choice');
  none.setAttribute('aria-label',slotNames[slot]+'：无');

@@ -1,18 +1,17 @@
 const $=s=>document.querySelector(s), el=(tag,txt,cls)=>{const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node};
 const slotNames={hair:'发型',dress:'连衣裙',outer:'外套',top:'上衣',bottom:'下装',socks:'袜子',shoes:'鞋子'};
 const uploadKind={hair:'hair',dress:'dress',outer:'outer',top:'shirt',bottom:'skirt',socks:'socks',shoes:'sneaker'};
-const colors={'浅蓝':'#a9cbdc','象牙白':'#f3eee2','豆沙粉':'#c99397','墨绿':'#708b7d','炭灰':'#4d4b4c'};
 const seedItems=[
  ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
  ['noir','黑色无袖连衣裙','dress','dress'],['floral','雾蓝碎花裙','dress','dress'],['dots','红色波点吊带裙','dress','dress'],
  ['camel','驼色短西装','outer','outer'],['jacket','靛蓝牛仔夹克','outer','outer'],['cream','奶油白针织开衫','outer','outer'],
- ['iv','象牙白长袖衬衫','top','shirt','象牙白','长袖'],['bl','浅蓝短袖衬衫','top','shirt','浅蓝','短袖'],['pk','豆沙粉圆领衫','top','tee','豆沙粉','短袖'],
- ['sk','炭灰百褶裙','bottom','skirt','炭灰'],['tr','墨绿直筒裤','bottom','trousers','墨绿'],
+ ['iv','象牙白长袖衬衫','top','shirt'],['bl','浅蓝短袖衬衫','top','shirt'],['pk','豆沙粉圆领衫','top','tee'],
+ ['sk','炭灰百褶裙','bottom','skirt'],['tr','墨绿直筒裤','bottom','trousers'],
  ['jeans','蓝色直筒牛仔裤','bottom','jeans'],
  ['rib','白色罗纹短袜','socks','socks'],['knee','炭灰过膝袜','socks','socks'],['ruffle','浅粉花边短袜','socks','socks'],
  ['mary','酒红玛丽珍鞋','shoes','mary'],
- ['wh','白色运动鞋','shoes','sneaker','象牙白'],['gr','灰色休闲鞋','shoes','sneaker','炭灰']
-].map(([id,name,slot,kind,tone,sleeve])=>({id,name,slot,kind,tone,color:colors[tone],sleeve,photo:'catalog/'+id+'.webp',origin:'预设'}));
+ ['wh','白色运动鞋','shoes','sneaker'],['gr','灰色休闲鞋','shoes','sneaker']
+].map(([id,name,slot,kind])=>({id,name,slot,kind,photo:'catalog/'+id+'.webp',origin:'预设'}));
 const defaultMap={top:'iv',bottom:'sk',shoes:'wh'};
 const DEFAULT_POSE={id:'full_single_P017',ai:0};
 const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',extra:'',neutral:true};
@@ -41,7 +40,7 @@ function clearSlots(){
  if(!Object.values(current()).some(Boolean))return Promise.resolve();
  return change(s=>{s.map={};s.name='自由搭配'}).then(()=>toast('已清空所有槽位'));
 }
-function sample(map){if(map.hair||map.dress||map.outer||map.socks||map.bottom!=='sk'||map.shoes!=='wh')return '';const it=byId(map.top);if(it?.id==='iv')return 'ivory.webp';if(it?.id==='bl'||(!it?.photo&&it?.kind==='shirt'&&it.tone==='浅蓝'&&it.sleeve==='短袖'&&it.origin==='款式草图'))return 'blue.webp';return ''}
+function sample(map){if(map.hair||map.dress||map.outer||map.socks||map.bottom!=='sk'||map.shoes!=='wh')return '';const it=byId(map.top);if(it?.id==='iv')return 'ivory.webp';if(it?.id==='bl')return 'blue.webp';return ''}
 function openDb(){return new Promise((res,rej)=>{const req=indexedDB.open('fitting-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').objectStore('studio').get('wardrobe');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 let writes=Promise.resolve();
@@ -270,6 +269,7 @@ async function render(){
 function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
 function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}
 $('#close').onclick=closeModal;$('#modal').oncancel=e=>{if(busy)e.preventDefault();else dialogNo++};
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(d.id==='modal')closeModal();else d.close()}}));
 function field(body,label,node){const l=el('label',label);node.id=uid();l.htmlFor=node.id;body.append(l,node);return node}
 function input(type='text',value=''){const i=el('input');i.type=type;i.value=value;return i}
 function select(opts,value){const s=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;s.append(o)}s.value=value;return s}
@@ -323,7 +323,7 @@ function addForm(initial){
  const save=submit(body,'保存并预处理',async()=>{
   const n=name.value.trim();if(!photo||!n)throw Error('请添加图片并填写单品名称。');
   if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再进行单品 AI 预处理。');
-  const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的单品',kind:uploadKind[target],color:'#efe7d6',status:'processing',createdAt:Date.now()};
+  const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的单品',kind:uploadKind[target],status:'processing',createdAt:Date.now()};
   await change(s=>{s.items.push(it)});
   finish('已加入衣橱，正在后台预处理');
   preprocessItem(it.id);

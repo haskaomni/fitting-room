@@ -87,3 +87,6 @@ details.raw{margin-top:12px;font-size:13px}details.raw summary{cursor:pointer;co
 .zoom-btn svg{display:block}
 .retry-btn{justify-self:end;font-size:12px;padding:3px 9px;border-radius:20px;color:#8b394f}
 .zoom-preview{max-height:70vh}
+.queue-status{margin:8px 1px 0;font-size:13px}
+.card-placeholder{display:grid;place-items:center;height:126px;background:#f6f3ef;color:#756f69;font-size:13px}
+.card-placeholder.bad{color:#8b394f;background:#fbf1f2}

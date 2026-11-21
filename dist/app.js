@@ -226,7 +226,7 @@ async function render(){
   itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message));
  }
  const i=items[slot];if(i){const desc=el('div');desc.append(el('small','已选'+slotNames[slot]),el('b',i.name));const controls=el('div',undefined,'item-actions');controls.append(button('移除',()=>clearSlot(i.slot)));p.append(row(desc,controls,'detail'))}
- }else if(tab==='looks'){const looks=[...state.looks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));p.append(row(el('h3','我的套装'),el('small',looks.length+' 套')));if(!looks.length)p.append(el('p','还没有保存套装。调整好搭配后点「另存套装」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
+ }else if(tab==='looks'){const looks=[...state.looks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));p.append(row(el('h3','我的搭配'),el('small',looks.length+' 个')));if(!looks.length)p.append(el('p','还没有保存搭配。调整好搭配后点「另存搭配」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin==='我的套装'?'我的搭配':l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)
  }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const b=card(h.name,h.mode,false,()=>recordForm(h));b.prepend(pic(h.result,h.name));grid.append(b)}}}
 }
@@ -299,7 +299,7 @@ document.addEventListener('paste',e=>{
  const blob=pastedImage(e.clipboardData);
  if(blob){e.preventDefault();addForm(blob)}
 });
-function saveLook(){const body=modal('另存为我的套装'),map={...state.map},n=field(body,'套装名称',input('text',state.name==='自由搭配'?'我的新搭配':state.name+' · 我的搭配'));n.select();submit(body,'保存套装',async()=>{const name=n.value.trim();if(!name)throw Error('请填写套装名称。');await change(s=>{s.looks.unshift({id:uid(),name,map,poses:state.poses.map(p=>({...p})),style:state.style,origin:'我的套装',createdAt:Date.now()});s.name=name});tab='looks';render();finish('套装已保存')})}
+function saveLook(){const body=modal('另存为我的搭配'),map={...state.map},n=field(body,'搭配名称',input('text',state.name==='自由搭配'?'我的新搭配':state.name+' · 我的搭配'));n.select();submit(body,'保存搭配',async()=>{const name=n.value.trim();if(!name)throw Error('请填写搭配名称。');await change(s=>{s.looks.unshift({id:uid(),name,map,poses:state.poses.map(p=>({...p})),style:state.style,origin:'我的搭配',createdAt:Date.now()});s.name=name});tab='looks';render();finish('搭配已保存')})}
 function settings(){
  const body=modal('生成设置');
  body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));

@@ -19,7 +19,7 @@ const defaultApi={...PoseLib.DEFAULT_API};
 const KEY_STORE='fitting-room-api-key';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
-let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日常',...defaultPoseState,api:{...defaultApi}},db,tab='items',slot='top',busy=false,key='',dialogNo=0;
+let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日常',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
 let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',poseScroll=0;
 let tryQueue=[],tryRunning=false;
 const uid=()=>crypto.randomUUID(), allItems=()=>[...seedItems,...state.items], itemRank=i=>i.origin==='预设'?0:(i.createdAt||1), byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
@@ -73,31 +73,17 @@ function poseCard(p,refresh){
  card.onclick=act;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}};
  return card;
 }
-function renderSelectedPoses(box,refresh){
- box.replaceChildren();
- if(!state.poses.length){box.append(el('p','还没有选择姿势。','muted'));return}
- for(const p of state.poses){
-  const it=poseById(p.id);if(!it)continue;const a=it.angles[p.ai]||it.angles[0];
-  const row=el('div',undefined,'pose-selected-row');
-  row.append(pic(a.thumb,it.zh,'pose-selected-thumb'));
-  const copy=el('div',undefined,'pose-selected-copy');copy.append(el('b',it.zh),el('small',it.line+' · '+it.cat));row.append(copy);
-  const sel=select(it.angles.map((x,j)=>[String(j),x.zh]),String(p.ai));sel.className='pose-angle';sel.onchange=()=>setPoseAngle(p.id,+sel.value).then(refresh,e=>toast(e.message));row.append(sel);
-  box.append(row);
- }
-}
 function poseLibraryView(container,opts={}){
  if(!poseMeta){container.append(el('p','姿势库加载中…','empty'));return()=>{}}
  if(poseLoadError){container.append(el('p','姿势库无法读取：'+poseLoadError,'empty'));return()=>{}}
- const selectedBox=el('div',undefined,'pose-selected');
  const tools=el('div',undefined,'pose-tools');
  const q=input('search',poseQuery);q.placeholder='搜索姿势，例如：站姿、坐、可爱';q.className='pose-search';
  const lines=el('div',undefined,'chips pose-lines');
  const names=['全部',...new Set(poseMeta.poses.map(p=>p.line))];
  for(const name of names)lines.append(button(name,()=>{poseLine=name;refresh()},'chip'+(poseLine===name?' active':'')));
  const grid=el('div',undefined,'pose-grid');grid.onscroll=()=>{poseScroll=grid.scrollTop};
- tools.append(q,lines);container.append(selectedBox,tools,grid);
+ tools.append(q,lines);container.append(tools,grid);
  function refresh(){
-  renderSelectedPoses(selectedBox,refresh);
   const query=poseQuery.trim().toLowerCase();
   const list=poseMeta.poses.filter(p=>(poseLine==='全部'||p.line===poseLine)&&(!query||[p.id,p.no,p.zh,p.en,p.cat,p.line].join(' ').toLowerCase().includes(query)));
   grid.replaceChildren(...(list.length?list.map(p=>poseCard(p,refresh)):[el('p','没有匹配的姿势。','empty')]));

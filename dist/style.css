@@ -82,3 +82,23 @@ details.raw{margin-top:12px;font-size:13px}details.raw summary{cursor:pointer;co
 .card-placeholder{display:grid;place-items:center;height:126px;background:#f6f3ef;color:#756f69;font-size:13px}
 .card-placeholder.bad{color:#8b394f;background:#fbf1f2}
 .history-img{cursor:zoom-in}
+
+/* lightGallery minimal layout */
+.lg-outer .lg-components{transform:none!important;will-change:auto!important}
+.lg-outer .lg-content{height:calc(100% - 47px)!important}
+.lg-outer .lg-inner{height:100%!important}
+.lg-outer .lg-item{top:0!important;height:100%!important}
+.lg-outer .lg-img-wrap{top:0!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0 0 47px!important;box-sizing:border-box!important}
+.lg-outer .lg-image{max-height:100%!important;max-width:100%!important;object-fit:contain!important}
+.lg-outer .lg-sub-html{position:fixed!important;top:64px!important;right:64px!important;left:auto!important;bottom:auto!important;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 96px);overflow:auto;background:#000000c4;color:#fff;padding:14px 16px;border-radius:12px;text-align:left;pointer-events:auto;z-index:1081}
+.lg-outer .lg-sub-html h4{margin:0 0 4px;font-size:16px;line-height:1.35;color:#fff}
+.lg-outer .lg-sub-html p{margin:2px 0;font-size:13px;line-height:1.5;color:#eee}
+.lg-outer .lg-sub-html .lg-meta{color:#bbb;font-size:12px;margin-bottom:8px}
+.lg-outer .lg-info-block{margin-top:10px}
+.lg-outer .lg-info-block b{font-size:13px;display:block;margin-bottom:2px;color:#fff}
+.lg-outer .lg-sub-html details{margin-top:10px;font-size:12px}
+.lg-outer .lg-sub-html summary{cursor:pointer;color:#ddd}
+.lg-outer .lg-sub-html pre{white-space:pre-wrap;word-break:break-word;background:#ffffff12;padding:8px;border-radius:6px;max-height:180px;overflow:auto;font-size:11px;color:#eee}
+.lg-load-look{margin-top:12px;width:100%;background:#fff;color:#2b2422;border:0;border-radius:8px;padding:8px 10px;font-size:14px;font-weight:600;cursor:pointer}
+.lg-load-look:hover{background:#f2e9e6}
+@media(max-width:700px){.lg-outer .lg-sub-html{top:60px!important;right:12px!important;left:12px!important;width:auto;max-height:42vh}.lg-outer .lg-img-wrap{padding:56px 0!important}}

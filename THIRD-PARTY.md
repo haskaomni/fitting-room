@@ -35,7 +35,7 @@
 ## lightGallery
 
 - 版本 2.7.2，仓库 [sachinchoolur/lightGallery](https://github.com/sachinchoolur/lightGallery)，GPLv3。
-- 本项目只启用核心浏览、缩放、关闭和左右切换；未启用下载、分享、全屏、缩略图、旋转等扩展功能。
+- 本项目只启用核心浏览、缩放、关闭和左右切换；未启用下载、分享、全屏、缩略图、旋转等扩展功能。鼠标滚轮缩放由本项目监听滚轮并触发 zoom 插件的放大/缩小按钮实现。
 - 文件位于 `dist/vendor/lightgallery/`，许可证见同目录 `LICENSE`。
 - GPLv3 是 copyleft 许可；分发或商用前请确认与本项目许可的兼容性。
 

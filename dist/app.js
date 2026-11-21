@@ -142,7 +142,7 @@ function enqueueTry(job){
  const h={id:uid(),name:job.name,map:job.map,poses:job.poses,style:job.style,aspect:job.aspect,prompt:job.prompt,source:'mannequin.webp',result:'',status:'queued',mode:'AI 真人试穿',at:Date.now(),items:job.items};
  return change(s=>{s.history.unshift(h);if(job.style)s.style=job.style;if(job.promptLang)s.promptLang=job.promptLang;if(job.aspect)s.aspect=job.aspect;if(job.extra!==undefined)s.extra=job.extra;if(job.neutral!==undefined)s.neutral=job.neutral}).then(()=>{
   tryQueue.push({...job,id:h.id});
-  toast('已加入生成队列');
+  toast('已加入试穿队列');
   runTryQueue();
  });
 }
@@ -170,7 +170,7 @@ async function retryHistory(h){
  const poseImgs=(h.poses||[]).map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
  const sources=['mannequin.webp',...imgs,...poseImgs];
  await enqueueTry({name:h.name,map:h.map,poses:h.poses||[],style:h.style,aspect:h.aspect,prompt:h.prompt,sources,items:selected.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:state.promptLang,extra:state.extra,neutral:state.neutral});
- finish('已重新加入生成队列');
+ finish('已重新加入试穿队列');
 }
 async function zoomItem(it){
  const body=modal('放大浏览 · '+it.name);
@@ -224,7 +224,7 @@ async function render(){
  $('#look-name').textContent=state.name;
  $('#save-look').disabled=$('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
  const activeJobs=state.history.filter(h=>h.status==='queued'||h.status==='running'),qs=$('#queue-status');
- if(qs){qs.hidden=!activeJobs.length;qs.textContent=activeJobs.length?`生成队列：${activeJobs.filter(h=>h.status==='running').length} 个进行中，${activeJobs.filter(h=>h.status==='queued').length} 个等待`:''}
+ if(qs){qs.hidden=!activeJobs.length;qs.textContent=activeJobs.length?`试穿队列：${activeJobs.filter(h=>h.status==='running').length} 个进行中，${activeJobs.filter(h=>h.status==='queued').length} 个等待`:''}
  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  const p=$('#panel');p.replaceChildren();const grid=el('div',undefined,'grid');
@@ -249,7 +249,7 @@ async function render(){
  }
  }else if(tab==='looks'){const looks=[...state.looks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));p.append(row(el('h3','我的搭配'),el('small',looks.length+' 个')));if(!looks.length)p.append(el('p','还没有保存搭配。调整好搭配后点「另存搭配」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin==='我的套装'?'我的搭配':l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)
- }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));const active=state.history.filter(h=>h.status==='queued'||h.status==='running');if(active.length)p.append(el('p',`生成队列：${active.filter(h=>h.status==='running').length} 个进行中，${active.filter(h=>h.status==='queued').length} 个等待`,'muted queue-status'));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const b=card(h.name,h.mode,false,()=>recordForm(h));if(done)b.prepend(pic(h.result,h.name));else b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')));grid.append(b)}}}
+ }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));const active=state.history.filter(h=>h.status==='queued'||h.status==='running');if(active.length)p.append(el('p',`试穿队列：${active.filter(h=>h.status==='running').length} 个进行中，${active.filter(h=>h.status==='queued').length} 个等待`,'muted queue-status'));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const b=card(h.name,h.mode,false,()=>recordForm(h));if(done)b.prepend(pic(h.result,h.name));else b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')));grid.append(b)}}}
 }
 function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
 function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}
@@ -381,14 +381,14 @@ function tryForm(){
   const r=buildPrompt();currentPrompt=r.final;
   if(force||!promptDirty)promptText.value=r.final;
  }
- const act=submit(body,'加入生成队列',async()=>{
+ const act=submit(body,'加入试穿队列',async()=>{
   const selected=Object.values(current(map)).filter(Boolean);
   const imgs=await Promise.all(selected.map(itemData));
   const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
   if(!promptDirty)refreshPrompt(true);
   const prompt=promptText.value.trim();if(!prompt)throw Error('请填写试穿提示词，或点击「重新生成提示词」。');
   await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,sources:['mannequin.webp',...imgs,...poseImgs],items:selected.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:langSel.value,extra:extra.value,neutral:neutral.checked});
-  finish('已加入生成队列，完成后会保存到试穿记录');
+  finish('已加入试穿队列，完成后会保存到试穿记录');
  });
  const cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null;
  if(pn)area.append(el('p','当前姿势：'+pn.zh+(pa?' · '+pa.zh:''),'muted'));

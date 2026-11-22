@@ -194,7 +194,8 @@ async function zoomItem(it){
   const src=await itemData(it);
   const a=el('div',undefined,'actions');
   if(!it.status||it.status==='ready'){
-   a.append(button('选用此单品',async()=>{await change(s=>{chooseItem(s,it)});finish('已选用「'+it.name+'」')},'primary'));
+   const selected=state.map[it.slot]===it.id;
+   a.append(button(selected?'取消选用':'选用此单品',async()=>{if(selected)await clearSlot(it.slot);else await change(s=>{chooseItem(s,it)});finish(selected?'已取消选用':'已选用「'+it.name+'」')},'primary'));
   }else if(it.status==='error'){
    a.append(el('p','预处理失败，请重试后再选用。','muted'),button('重试预处理',()=>{preprocessItem(it.id);finish('已重新开始预处理')},'primary'));
   }else{
@@ -245,13 +246,8 @@ async function render(){
  const p=$('#panel');p.replaceChildren();const grid=el('div',undefined,'grid');
  if(tab==='items'){
  const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
- const activeSlot=slot;
- const none=button('无',()=>clearSlot(activeSlot),'none-choice');
- none.setAttribute('aria-label',slotNames[slot]+'：无');
- none.setAttribute('aria-pressed',String(!items[slot]));
- grid.append(none);
  for(const i of allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a))){
-  const pending=i.status&&i.status!=='ready',cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>change(s=>{chooseItem(s,i)}));
+  const pending=i.status&&i.status!=='ready',cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
    b.append(el('span',i.status==='error'?'预处理失败':'AI 预处理中…','item-status'+(i.status==='error'?' bad':'')));

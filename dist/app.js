@@ -2,6 +2,13 @@ const $=s=>document.querySelector(s), el=(tag,txt,cls)=>{const node=document.cre
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const slotNames={portrait:'人像',hair:'发型',dress:'连衣裙',outer:'外套',top:'上衣',bottom:'下装',socks:'袜子',shoes:'鞋子'};
 const uploadKind={portrait:'portrait',hair:'hair',dress:'dress',outer:'outer',top:'shirt',bottom:'skirt',socks:'socks',shoes:'sneaker'};
+const POSE_VIEWS=[
+ {key:'front',zh:'正面',en:'front view, camera at eye level'},
+ {key:'high',zh:'俯拍',en:'high angle, looking down from above'},
+ {key:'low',zh:'仰拍',en:'low angle, looking up from below'},
+ {key:'side',zh:'侧面',en:'side view, camera at 90 degrees'},
+ {key:'diag',zh:'斜侧',en:'three-quarter view, camera at 45 degrees'}
+];
 const seedItems=[
  ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
  ['noir','黑色无袖连衣裙','dress','dress','knee'],['floral','雾蓝碎花裙','dress','dress','midi'],['dots','红色波点吊带裙','dress','dress','midi'],
@@ -20,7 +27,7 @@ const defaultApi={...PoseLib.DEFAULT_API};
 const KEY_STORE='fitting-room-api-key';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
-let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日常',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
+let state={items:[],myPoses:[],history:[],map:{...defaultMap},name:'白衬衫日常',extra:'',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
 let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',lastRenderedTab=null;
 let tryQueue=[],tryRunning=false;
 const seedPortraits=window.PORTRAIT_ITEMS||[];
@@ -53,18 +60,28 @@ function clearSlots(){
  if(!Object.values(current()).some(Boolean))return Promise.resolve();
  return change(s=>{s.map={};s.name='自由搭配'}).then(()=>toast('已清空所有槽位'));
 }
-function sample(map){if(map.portrait||map.hair||map.dress||map.outer||map.socks||map.bottom!=='sk'||map.shoes!=='wh')return '';const it=byId(map.top);if(it?.id==='iv')return 'ivory.webp';if(it?.id==='bl')return 'blue.webp';return ''}
 function openDb(){return new Promise((res,rej)=>{const req=indexedDB.open('fitting-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').objectStore('studio').get('wardrobe');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 let writes=Promise.resolve();
-function change(fn){const task=writes.then(async()=>{const next=structuredClone(state);fn(next);await new Promise((res,rej)=>{const tx=db.transaction('studio','readwrite');tx.oncomplete=res;tx.onabort=()=>rej(Error('保存失败，请检查浏览器存储空间。'));tx.objectStore('studio').put(next,'wardrobe')});state=next;render()});writes=task.catch(()=>{});return task}
+function change(fn){const task=writes.then(async()=>{const next=structuredClone(state);fn(next);await new Promise((res,rej)=>{const tx=db.transaction('studio','readwrite');tx.oncomplete=res;tx.onabort=()=>rej(Error('保存失败，请检查浏览器存储空间。'));tx.objectStore('studio').put(next,'wardrobe')});state=next;PoseLib.setCustom(state.myPoses||[]);render()});writes=task.catch(()=>{});return task}
 let timer;function toast(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3200)}
+function showTip(anchor,text){
+ const t=$('#tip');
+ if(!t)return;
+ t.textContent=text;t.hidden=false;
+ const r=anchor.getBoundingClientRect(),tr=t.getBoundingClientRect();
+ const left=Math.min(Math.max(8,r.left),innerWidth-tr.width-8);
+ let top=r.bottom+8;
+ if(top+tr.height>innerHeight-8)top=Math.max(8,r.top-tr.height-8);
+ t.style.left=left+'px';t.style.top=top+'px';
+}
+function hideTip(){const t=$('#tip');if(t)t.hidden=true}
+addEventListener('scroll',hideTip,true);
 function button(txt,fn,cls){const b=el('button',txt,cls);b.onclick=e=>Promise.resolve().then(()=>fn(e)).catch(e=>toast(e.message));return b}
 function card(title,sub,selected,fn){const b=button('',fn,'card'+(selected?' selected':''));b.append(el('b',title),el('small',sub));return b}
 function pic(src,alt,cls){const im=el('img');im.src=src;im.alt=alt;if(cls)im.className=cls;return im}
 function canv(w,h){const cv=el('canvas');cv.width=w;cv.height=h;return cv}
 
-function samePoses(a,b){return a.length===b.length&&a.every((p,i)=>p.id===b[i].id&&Number(p.ai)===Number(b[i].ai))}
 function poseById(id){return poseMeta?.poses.find(p=>p.id===id)||null}
 function poseSelIndex(id){return state.poses.findIndex(p=>p.id===id)}
 function selectPose(id,ai){
@@ -74,31 +91,46 @@ function selectPose(id,ai){
 }
 function setPoseAngle(id,ai){const i=poseSelIndex(id);if(i<0)return Promise.resolve();return change(s=>{s.poses[i].ai=Number(ai)||0})}
 function poseCard(p,refresh){
- const i=poseSelIndex(p.id),selected=i>=0,ai=selected?state.poses[i].ai:0,a=p.angles[ai]||p.angles[0];
- const card=el('div',undefined,'pose-card'+(selected?' selected':''));
+ const pending=p.status&&p.status!=='ready';
+ const i=poseSelIndex(p.id),selected=!pending&&i>=0,ai=selected?state.poses[i].ai:0,a=p.angles[ai]||p.angles[0];
+ const card=el('div',undefined,'pose-card'+(selected?' selected':'')+(pending?' pending':''));
+ const thumb=pic(a.thumb||a.src,p.zh,'pose-thumb');thumb.loading='lazy';card.append(thumb,el('b',p.zh),el('small',p.line+' · '+p.cat));
+ if(p.custom)card.addEventListener('contextmenu',e=>{e.preventDefault();showMenu(e.clientX,e.clientY,p.zh,[{label:'重命名',fn:()=>renamePose(p)},{label:'删除姿势',fn:()=>deletePose(p.id),danger:true}])});
+ if(pending){
+  card.append(el('span',p.status==='error'?'生成失败':'AI 生成中…'+(p.progress?` ${p.progress}/5`:''),'pose-status'+(p.status==='error'?' bad':'')));
+  if(p.status==='error'){
+   const retry=button('重试生成',e=>{e.stopPropagation();preprocessPose(p.id)},'retry-btn');
+   retry.title=p.error||'生成失败';
+   card.append(retry);
+  }
+  return card;
+ }
  card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-pressed',String(selected));card.setAttribute('aria-label',p.zh+'，'+(selected?'已选':'未选'));
- const thumb=pic(a.thumb,p.zh,'pose-thumb');thumb.loading='lazy';card.append(thumb,el('b',p.zh),el('small',p.line+' · '+p.cat));
- const sel=select(p.angles.map((x,j)=>[String(j),x.zh]),String(ai));sel.className='pose-angle';sel.setAttribute('aria-label',p.zh+' 角度');
- sel.onclick=e=>e.stopPropagation();
- sel.onchange=e=>{e.stopPropagation();(selected?setPoseAngle(p.id,+sel.value):selectPose(p.id,+sel.value)).then(refresh,e=>toast(e.message))};
- card.append(sel);
+ if(p.angles.length>1){
+  const sel=select(p.angles.map((x,j)=>[String(j),x.zh]),String(ai));sel.className='pose-angle';sel.setAttribute('aria-label',p.zh+' 角度');
+  sel.onclick=e=>e.stopPropagation();
+  sel.onchange=e=>{e.stopPropagation();(selected?setPoseAngle(p.id,+sel.value):selectPose(p.id,+sel.value)).then(refresh,e=>toast(e.message))};
+  card.append(sel);
+ }
  const act=()=>{selectPose(p.id,selected?state.poses[i].ai:0).then(refresh,e=>toast(e.message))};
  card.onclick=act;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}};
  return card;
 }
 function poseLibraryView(container,opts={}){
  if(!poseMeta){container.append(el('p','姿势库加载中…','empty'));return()=>{}}
- if(poseLoadError){container.append(el('p','姿势库无法读取：'+poseLoadError,'empty'));return()=>{}}
+ const all=PoseLib.all();
+ if(poseLoadError&&!all.length){container.append(el('p','姿势库无法读取：'+poseLoadError,'empty'));return()=>{}}
  const tools=el('div',undefined,'pose-tools');
  const q=input('search',poseQuery);q.placeholder='搜索姿势，例如：站姿、坐、可爱';q.className='pose-search';
  const lines=el('div',undefined,'chips pose-lines');
- const names=['全部',...new Set(poseMeta.poses.map(p=>p.line))];
+ const names=['全部',...new Set(all.map(p=>p.line))];
+ if(!names.includes(poseLine))poseLine='全部';
  for(const name of names)lines.append(button(name,()=>{poseLine=name;refresh()},'chip'+(poseLine===name?' active':'')));
  const grid=el('div',undefined,'pose-grid');
  tools.append(q,lines);container.append(tools,grid);
  function refresh(){
   const query=poseQuery.trim().toLowerCase();
-  const list=poseMeta.poses.filter(p=>(poseLine==='全部'||p.line===poseLine)&&(!query||[p.id,p.no,p.zh,p.en,p.cat,p.line].join(' ').toLowerCase().includes(query)));
+  const list=PoseLib.all().filter(p=>(poseLine==='全部'||p.line===poseLine)&&(!query||[p.id,p.no,p.zh,p.en,p.cat,p.line].join(' ').toLowerCase().includes(query)));
   grid.replaceChildren(...(list.length?list.map(p=>poseCard(p,refresh)):[el('p','没有匹配的姿势。','empty')]));
   [...lines.children].forEach(b=>b.classList.toggle('active',b.textContent===poseLine));
   if(opts.onChange)opts.onChange();
@@ -108,31 +140,34 @@ function poseLibraryView(container,opts={}){
 }
 function renderPoseTab(p){
  const cur=state.poses[0];
- p.append(row(el('h3','姿势参考'),el('small',cur?'已选 1 个':'未选')));
+ const head=el('div',undefined,'pose-head');
+ head.append(el('small',cur?'已选 1 个':'未选'),button('添加',()=>addPoseForm()));
+ p.append(row(el('h3','姿势参考'),head));
  poseLibraryView(p,{onChange:()=>{}});
 }
-async function lookPic(map){
- const photo=sample(map);
- if(photo)return photo;
- const items=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait');
- const columns=items.length>3?3:2,cell=160;
- const cv=canv(columns*cell,Math.max(1,Math.ceil(items.length/columns))*cell),ctx=cv.getContext('2d');
- await Promise.all(items.map((item,index)=>drawItem(ctx,item,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell)));
- return cv.toDataURL();
+function preprocessPrompt(slot,length,extra){
+ const notes=String(extra||'').trim();
+ if(slot==='portrait'){
+  const allow=notes?' unless the additional requirements explicitly ask for that change':'';
+  const add=notes?` Additional requirements from the user (apply them): ${notes}.`:'';
+  return `Edit this portrait photo into a clean model reference image. Remove the background and replace it with a clean neutral light-grey studio background. Center the person, natural lighting, no text, no watermark, no border, square 1:1 composition. Keep the person's face, identity, hairstyle, skin tone and expression${allow}.${add} Do not change the person's identity beyond the requested changes.`;
+ }
+ const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'?PoseLib.lengthOf(length):null,lengthLine=len?` This dress is ${len[2]}; preserve its hemline and length${notes?' unless the additional requirements say otherwise':' and do not lengthen or shorten it'}.` : '';
+ const base=`Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style.${lengthLine}`;
+ const keep=notes
+  ? `Keep the product's design, length, hemline, proportions, silhouette, color, fabric, pattern, material and details as shown, except for the changes requested in the additional requirements. Additional requirements from the user (apply them): ${notes}.`
+  : `Do not change the product's design, length, hemline, proportions, silhouette, color, fabric, pattern, material or details. Do not shorten or lengthen the garment.`;
+ return `${base} ${keep} Do not add extra garments or accessories.`;
 }
-function preprocessPrompt(slot,length){
- if(slot==='portrait')return `Edit this portrait photo into a clean model reference image. Keep the person's face, identity, hairstyle, skin tone and expression; remove the background and replace it with a clean neutral light-grey studio background. Center the person, natural lighting, no text, no watermark, no border, square 1:1 composition. Do not change the person's identity or facial features.`;
- const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'?PoseLib.lengthOf(length):null,lengthLine=len?` This dress is ${len[2]}. Preserve the exact hemline and length; do not lengthen or shorten it.`:'';
- return `Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style.${lengthLine} Do not change the product's design, length, hemline, proportions, silhouette, color, fabric, pattern, material or details. Do not shorten or lengthen the garment. Do not add extra garments or accessories.`;
-}
-async function squareDataURL(src,size=1024){
+async function fitDataURL(src,w,h,quality=.9){
  const im=await loadImage(src);
- const cv=canv(size,size),c=cv.getContext('2d');
- c.fillStyle='#fff';c.fillRect(0,0,size,size);
- const s=Math.min(size/im.width,size/im.height),w=im.width*s,h=im.height*s;
- c.drawImage(im,(size-w)/2,(size-h)/2,w,h);
- return cv.toDataURL('image/jpeg',.92);
+ const cv=canv(w,h),c=cv.getContext('2d');
+ c.fillStyle='#fff';c.fillRect(0,0,w,h);
+ const s=Math.min(w/im.width,h/im.height),dw=im.width*s,dh=im.height*s;
+ c.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);
+ return cv.toDataURL('image/jpeg',quality);
 }
+async function squareDataURL(src,size=1024){return fitDataURL(src,size,size,.92)}
 async function preprocessItem(id){
  try{
   await change(s=>{const x=s.items.find(y=>y.id===id);if(x){x.status='processing';delete x.error}});
@@ -140,7 +175,7 @@ async function preprocessItem(id){
   if(!it)return;
   const source=it.original||it.photo;
   if(!source)throw Error('缺少原始图片');
-  const r=await aiGenerate([source],preprocessPrompt(it.slot,it.length),{aspect:'1:1'});
+  const r=await aiGenerate([source],preprocessPrompt(it.slot,it.length,it.extra),{aspect:'1:1'});
   const square=await squareDataURL(r.data,1024);
   await change(s=>{const x=s.items.find(y=>y.id===id);if(x){x.photo=square;x.status='ready';delete x.error}});
   toast('「'+it.name+'」预处理完成，可以选用');
@@ -150,9 +185,38 @@ async function preprocessItem(id){
   toast('「'+name+'」预处理失败：'+e.message);
  }
 }
+function posePrompt(cat,extra,view){
+ const frame=cat==='上半身'?'upper-body crop from head to waist':'full body from head to toe';
+ const notes=String(extra||'').trim(),camera=view?.en||'front view, camera at eye level',label=view?.zh||'正面';
+ return `Convert the person in this photo into a clean black-and-white line-art pose reference for fashion design and character drawing. Extract only the body pose, action and limb positions from the source photo; ignore the original clothing, hair details, background, props, lighting and colors. Draw exactly one adult female figure with Japanese anime proportions and a clearly defined chest, waist and hip silhouette, ${frame}, centered on a pure white background. Render the exact same pose and action from a ${camera} (${label}), keeping the limb positions consistent. Use thin black contour lines only: outline the body, add a central body axis line, and mark the shoulders, elbows, wrists, hips, knees and ankles with small circular joint markers to show the three-dimensional body structure. No shading, no color, no gradients, no shadows, no highlights, no rendering, no text, no watermark, no border. Leave the face blank and featureless so facial features can be added later. Non-sexual anatomical mannequin only: no genitalia, no nipples, no explicit content, no realistic skin texture. Only one subject; no other people, props or objects.${notes?` Additional requirements from the user (apply them): ${notes}.`:''}`;
+}
+async function preprocessPose(id){
+ try{
+  await change(s=>{const x=s.myPoses.find(y=>y.id===id);if(x){x.status='processing';x.progress=0;delete x.error}if(s.poses.some(p=>p.id===id))s.poses=[{...DEFAULT_POSE}]});
+  const pose=state.myPoses.find(x=>x.id===id);
+  if(!pose)return;
+  const source=pose.original||pose.angles?.[0]?.src;
+  if(!source)throw Error('缺少原始图片');
+  const results=[];
+  for(let i=0;i<POSE_VIEWS.length;i++){
+   if(!state.myPoses.some(x=>x.id===id))return;
+   const view=POSE_VIEWS[i];
+   const r=await aiGenerate([source],posePrompt(pose.cat,pose.extra,view),{aspect:'3:4'});
+   const src=await fitDataURL(r.data,720,960,.9);
+   results.push({zh:view.zh,en:view.en,thumb:src,src});
+   await change(s=>{const x=s.myPoses.find(y=>y.id===id);if(x)x.progress=i+1});
+  }
+  await change(s=>{const x=s.myPoses.find(y=>y.id===id);if(x){x.angles=results;x.status='ready';delete x.progress;delete x.error}});
+  toast('「'+pose.zh+'」5 个角度的姿势线稿已生成');
+ }catch(e){
+  try{await change(s=>{const x=s.myPoses.find(y=>y.id===id);if(x){x.status='error';x.error=e.message;delete x.progress}})}catch(_){}
+  const name=state.myPoses.find(x=>x.id===id)?.zh||'自定义姿势';
+  toast('「'+name+'」生成失败：'+e.message);
+ }
+}
 function enqueueTry(job){
- const h={id:uid(),name:job.name,map:job.map,poses:job.poses,style:job.style,aspect:job.aspect,prompt:job.prompt,source:job.source||'mannequin.webp',result:'',status:'queued',mode:'AI 真人试穿',at:Date.now(),items:job.items};
- return change(s=>{s.history.unshift(h);if(job.style)s.style=job.style;if(job.promptLang)s.promptLang=job.promptLang;if(job.aspect)s.aspect=job.aspect;if(job.neutral!==undefined)s.neutral=job.neutral}).then(()=>{
+ const h={id:uid(),name:job.name,map:job.map,poses:job.poses,style:job.style,aspect:job.aspect,prompt:job.prompt,extra:job.extra||'',source:job.source||'mannequin.webp',result:'',status:'queued',mode:'AI 真人试穿',at:Date.now(),items:job.items};
+ return change(s=>{s.history.unshift(h);if(job.style)s.style=job.style;if(job.promptLang)s.promptLang=job.promptLang;if(job.aspect)s.aspect=job.aspect;if(job.neutral!==undefined)s.neutral=job.neutral;if(job.extra!==undefined)s.extra=job.extra}).then(()=>{
   tryQueue.push({...job,id:h.id});
   toast('已加入试穿队列');
   runTryQueue();
@@ -176,15 +240,6 @@ async function runTryQueue(){
   runTryQueue();
  }
 }
-async function retryHistory(h){
- const all=Object.values(current(h.map)).filter(Boolean),portrait=all.find(i=>i.slot==='portrait'),garments=all.filter(i=>i.slot!=='portrait');
- const imgs=await Promise.all(garments.map(itemData));
- const source=portrait?await itemData(portrait):'mannequin.webp';
- const poseImgs=(h.poses||[]).map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
- const sources=[source,...imgs,...poseImgs];
- await enqueueTry({name:h.name,map:h.map,poses:h.poses||[],style:h.style,aspect:h.aspect,prompt:h.prompt,sources,source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
- finish('已重新加入试穿队列');
-}
 async function zoomItem(it){
  const body=modal('放大浏览 · '+it.name);
  body.append(el('p','正在读取图片…','muted'));
@@ -199,7 +254,7 @@ async function zoomItem(it){
   }else{
    a.append(el('p','AI 预处理完成后才能选用。','muted'));
   }
-  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot]+(it.length&&PoseLib.lengthOf(it.length)?' · '+PoseLib.lengthOf(it.length)[1]:''),'muted'),a);
+  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot]+(it.length&&PoseLib.lengthOf(it.length)?' · '+PoseLib.lengthOf(it.length)[1]:'')+(it.extra?' · 补充要求：'+it.extra:''),'muted'),a);
  }catch(e){
   body.replaceChildren(el('p',e.message,'notice'));
   throw e;
@@ -226,11 +281,24 @@ function editItem(it){
  const name=field(body,'单品名称',input('text',it.name));
  let lengthSel=null;
  if(it.slot==='dress')lengthSel=field(body,'长度',select([['','未指定'],...PoseLib.LENGTHS.map(([k,zh])=>[k,zh])],it.length||''));
+ const extra=field(body,'补充要求（可选）',textarea(it.extra||''));
+ extra.maxLength=300;extra.placeholder=extraPlaceholder(it.slot);
+ body.append(el('p','会写入 AI 预处理提示词，用来调整颜色、款式、背景等。','muted'));
+ const reprocessLabel=el('label',undefined,'check-row'),reprocess=el('input');reprocess.type='checkbox';reprocessLabel.append(reprocess,el('span','保存后按新的补充要求重新进行 AI 预处理'));reprocessLabel.hidden=true;body.append(reprocessLabel);
+ const origExtra=(it.extra||'').trim();let autoChecked=false;
+ extra.oninput=()=>{
+  const changed=extra.value.trim()!==origExtra;
+  reprocessLabel.hidden=!changed;
+  if(changed&&!autoChecked){reprocess.checked=true;autoChecked=true}
+  if(!changed){reprocess.checked=false;autoChecked=false}
+ };
  submit(body,'保存',async()=>{
   const n=name.value.trim();if(!n)throw Error('请填写单品名称。');
-  const len=lengthSel?lengthSel.value:'';
-  await change(s=>{const x=s.items.find(y=>y.id===it.id);if(!x)return;x.name=n;if(x.slot==='dress'){if(len)x.length=len;else delete x.length}});
-  finish('单品设置已保存');
+  const len=lengthSel?lengthSel.value:'',note=extra.value.trim(),redo=!reprocessLabel.hidden&&reprocess.checked;
+  if(redo&&!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再重新进行单品 AI 预处理。');
+  await change(s=>{const x=s.items.find(y=>y.id===it.id);if(!x)return;x.name=n;if(x.slot==='dress'){if(len)x.length=len;else delete x.length}if(note)x.extra=note;else delete x.extra});
+  finish(redo?'单品设置已保存，正在按补充要求重新预处理':'单品设置已保存');
+  if(redo)preprocessItem(it.id);
  });
 }
 async function deleteItem(id){
@@ -241,7 +309,6 @@ async function deleteItem(id){
   let changed=false;
   Object.keys(s.map).forEach(k=>{if(s.map[k]===id){delete s.map[k];changed=true}});
   if(changed)s.name='自由搭配';
-  (s.looks||[]).forEach(l=>{Object.keys(l.map||{}).forEach(k=>{if(l.map[k]===id)delete l.map[k]})});
   (s.history||[]).forEach(h=>{Object.keys(h.map||{}).forEach(k=>{if(h.map[k]===id)delete h.map[k]})});
  });
  toast('已删除「'+it.name+'」');
@@ -280,11 +347,12 @@ function slotButton(k,item){
 }
 function row(a,b,cls='panel-title'){const r=el('div',undefined,cls);r.append(a,b);return r}
 async function render(){
+ hideTip();
  const items=current(),cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null,hasItems=Object.values(items).some(i=>i&&i.slot!=='portrait');
  $('.mannequin').src=pa?.src||'mannequin.webp';
  $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):''));
  $('#look-name').textContent=state.name;
- $('#save-look').disabled=$('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
+ $('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
  $('#enqueue-try').disabled=!hasItems;
  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
@@ -304,9 +372,8 @@ async function render(){
   grid.append(cell);
   itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message));
  }
- }else if(tab==='looks'){const looks=[...state.looks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));p.append(row(el('h3','我的搭配'),el('small',looks.length+' 个')));if(!looks.length)p.append(el('p','还没有保存搭配。调整好搭配后点「另存搭配」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin==='我的套装'?'我的搭配':l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)
- }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done)b.prepend(pic(h.result,h.name));else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')))}box.append(b);if(h.status==='error')box.append(button('重试生成',()=>retryHistory(h),'retry-btn'));cell.classList.add('history-cell');cell.append(box);cell.addEventListener('contextmenu',e=>{e.preventDefault();showHistoryMenu(e.clientX,e.clientY,h)});grid.append(cell)}}}
+ }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',failed=h.status==='error',sub=done?h.mode:(h.status==='running'?'生成中…':failed?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done)b.prepend(pic(h.result,h.name));else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(failed?' bad':'')))}box.append(b);if(failed){const reason=h.error||'未知原因';const badge=button('!',e=>{e.stopPropagation();toast('生成失败：'+reason)},'fail-badge');badge.title='生成失败：'+reason;badge.setAttribute('aria-label','生成失败：'+reason);badge.onmouseenter=()=>showTip(badge,'生成失败：'+reason);badge.onfocus=()=>showTip(badge,'生成失败：'+reason);badge.onmouseleave=hideTip;badge.onblur=hideTip;box.append(badge,button('重新加载',()=>loadHistoryLook(h),'retry-btn'));const del=button('',()=>deleteHistory(h.id),'delete-btn');del.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>';del.title='删除记录';del.setAttribute('aria-label','删除试穿记录 '+h.name);box.append(del)}cell.classList.add('history-cell');cell.append(box);cell.addEventListener('contextmenu',e=>{e.preventDefault();showHistoryMenu(e.clientX,e.clientY,h)});grid.append(cell)}}}
  if(tab==='pose')p.scrollTop=panelScroll;lastRenderedTab=tab;
 }
 function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
@@ -315,6 +382,7 @@ $('#close').onclick=closeModal;$('#modal').oncancel=e=>{if(busy)e.preventDefault
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(d.id==='modal')closeModal();else d.close()}}));
 function field(body,label,node){const l=el('label',label);node.id=uid();l.htmlFor=node.id;body.append(l,node);return node}
 function input(type='text',value=''){const i=el('input');i.type=type;i.value=value;return i}
+function textarea(value=''){const t=el('textarea');t.value=value;t.rows=2;return t}
 function select(opts,value){const s=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;s.append(o)}s.value=value;return s}
 function submit(body,label,fn){const msg=el('div','','notice');msg.setAttribute('role','status');const b=button(label,async()=>{if(busy)return;busy=true;const old=b.textContent;b.textContent='处理中…';b.disabled=true;$('#close').disabled=true;msg.textContent='';const id=dialogNo;
  try{await fn(msg)}catch(e){if(dialogNo===id)msg.textContent=e.message}finally{busy=false;b.disabled=false;b.textContent=old;$('#close').disabled=false}},'primary');const a=el('div',undefined,'actions submit-actions');a.append(b);body.append(msg,a);return b}
@@ -323,6 +391,11 @@ async function readPhoto(file){if(!file)throw Error('请先选择一张照片。
 function filePicker(body,title){const f=input('file');f.accept='image/*';return field(body,title,f)}
 function pastedImage(data){
  return Array.from(data?.items||[]).find(i=>i.kind==='file'&&i.type.startsWith('image/'))?.getAsFile();
+}
+function extraPlaceholder(slot){
+ if(slot==='portrait')return '例如：换成微笑、改成短发、去掉眼镜、背景换成浅灰色。';
+ if(slot==='hair')return '例如：换成棕色、剪短一点、增加层次。';
+ return '例如：把颜色改成雾霾蓝、改成短袖、去掉腰带。';
 }
 function addForm(initial){
  const target=slot,body=modal('添加单品 · '+slotNames[target]);
@@ -341,6 +414,9 @@ function addForm(initial){
  const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
  const preview=el('div'),name=field(body,'单品名称',input());
  const lengthSel=target==='dress'?field(body,'长度',select([['','未指定'],...PoseLib.LENGTHS.map(([k,zh])=>[k,zh])],'')):null;
+ const extra=field(body,'补充要求（可选）',textarea());
+ extra.maxLength=300;extra.placeholder=extraPlaceholder(target);
+ body.append(el('p','补充要求会写入 AI 预处理提示词，用来调整颜色、款式、背景等；留空则按标准流程处理。','muted'));
  body.append(el('p','保存后会进行 AI 预处理：去除人物与背景、平整衣物、统一为 1024×1024 正方形；处理完成前不能选用。','muted'));
  body.insertBefore(paste,name.previousElementSibling);
  body.insertBefore(status,name.previousElementSibling);
@@ -369,6 +445,7 @@ function addForm(initial){
   if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再进行单品 AI 预处理。');
   const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的',kind:uploadKind[target],status:'processing',createdAt:Date.now()};
   if(lengthSel&&lengthSel.value)it.length=lengthSel.value;
+  if(extra.value.trim())it.extra=extra.value.trim();
   await change(s=>{s.items.push(it)});
   finish('已加入衣橱，正在后台预处理');
   preprocessItem(it.id);
@@ -376,12 +453,80 @@ function addForm(initial){
  save.disabled=true;
  if(initial)receive(initial);
 }
+function addPoseForm(initial){
+ const body=modal('添加自定义姿势');
+ const file=filePicker(body,'从文件选择图片');
+ const paste=button('从剪贴板粘贴',async()=>{
+  if(!navigator.clipboard?.read){status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片。';return}
+  try{
+   const entries=await navigator.clipboard.read();
+   for(const entry of entries){
+    const type=entry.types.find(t=>t.startsWith('image/'));
+    if(type){receive(await entry.getType(type));return}
+   }
+   status.textContent='剪贴板里没有图片，请先复制图片或截图。';
+  }catch{status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片，或选择图片文件。'}
+ },'paste-button');
+ const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
+ const preview=el('div'),name=field(body,'姿势名称',input());
+ const cat=field(body,'构图',select([['全身','全身'],['上半身','上半身']],'全身'));
+ const extra=field(body,'补充要求（可选）',textarea());
+ extra.maxLength=300;extra.placeholder='例如：侧身站立、双手插腰、一条腿向前。';
+ body.append(el('p','请上传单人、姿势清晰的照片。保存后会生成 5 个角度（正面、俯拍、仰拍、侧面、斜侧）的黑白人体结构线稿：关节圆圈、中轴线、轮廓线，面部留白。处理完成前不能选用。','muted'));
+ body.insertBefore(paste,name.previousElementSibling);
+ body.insertBefore(status,name.previousElementSibling);
+ body.insertBefore(preview,name.previousElementSibling);
+ let photo='',seq=0,autoName='';
+ function receive(blob){
+  const batch=++seq;photo='';preview.replaceChildren();save.disabled=true;
+  if(!blob)return;
+  status.textContent='正在读取图片…';
+  readPhoto(blob).then(src=>{
+   if(batch!==seq)return;
+   photo=src;preview.append(pic(src,'待添加的姿势','preview add-preview'));
+   if(!name.value.trim()||name.value===autoName){autoName='我的姿势';name.value=autoName}
+   save.disabled=false;status.textContent='已载入图片，保存后会生成姿势线稿。';
+  }).catch(e=>{if(batch===seq)status.textContent=e.message});
+ }
+ $('#modal').onpaste=e=>{
+  const blob=pastedImage(e.clipboardData);
+  if(blob){e.preventDefault();e.stopPropagation();file.value='';receive(blob)}
+ };
+ file.onchange=()=>{if(file.files[0])receive(file.files[0])};
+ const save=submit(body,'保存并生成',async()=>{
+  const n=name.value.trim();if(!photo||!n)throw Error('请添加图片并填写姿势名称。');
+  if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再生成自定义姿势。');
+  const pose={id:'my_'+uid(),zh:n,en:'custom pose reference',line:'我的姿势',lineEn:'Custom',cat:cat.value,angles:[{zh:'正面',en:'front view',thumb:photo,src:photo}],original:photo,status:'processing',custom:true,createdAt:Date.now()};
+  if(extra.value.trim())pose.extra=extra.value.trim();
+  poseLine='我的姿势';
+  await change(s=>{s.myPoses.push(pose)});
+  finish('已加入我的姿势，正在后台生成线稿');
+  preprocessPose(pose.id);
+ });
+ save.disabled=true;
+ if(initial)receive(initial);
+}
+function renamePose(p){
+ const body=modal('重命名姿势');
+ const name=field(body,'姿势名称',input('text',p.zh));name.select();
+ submit(body,'保存',async()=>{const n=name.value.trim();if(!n)throw Error('请填写姿势名称。');await change(s=>{const x=s.myPoses.find(y=>y.id===p.id);if(x)x.zh=n});finish('姿势名称已更新')});
+}
+async function deletePose(id){
+ const p=state.myPoses.find(x=>x.id===id);if(!p)return;
+ await change(s=>{
+  s.myPoses=s.myPoses.filter(x=>x.id!==id);
+  if(s.poses.some(x=>x.id===id))s.poses=[{...DEFAULT_POSE}];
+  (s.history||[]).forEach(h=>{if(Array.isArray(h.poses))h.poses=h.poses.filter(x=>x.id!==id)});
+ });
+ toast('已删除自定义姿势「'+p.zh+'」');
+}
 document.addEventListener('paste',e=>{
- if($('#modal').open||tab!=='items'||e.target.closest?.('input,textarea,[contenteditable=true]'))return;
+ if($('#modal').open||e.target.closest?.('input,textarea,[contenteditable=true]'))return;
  const blob=pastedImage(e.clipboardData);
- if(blob){e.preventDefault();addForm(blob)}
+ if(!blob)return;
+ if(tab==='items'){e.preventDefault();addForm(blob)}
+ else if(tab==='pose'){e.preventDefault();addPoseForm(blob)}
 });
-function saveLook(){const body=modal('另存为我的搭配'),map={...state.map},n=field(body,'搭配名称',input('text',state.name==='自由搭配'?'我的新搭配':state.name+' · 我的搭配'));n.select();submit(body,'保存搭配',async()=>{const name=n.value.trim();if(!name)throw Error('请填写搭配名称。');await change(s=>{s.looks.unshift({id:uid(),name,map,poses:state.poses.map(p=>({...p})),style:state.style,origin:'我的搭配',createdAt:Date.now()});s.name=name});tab='looks';render();finish('搭配已保存')})}
 function settings(){
  const body=modal('生成设置');
  body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));
@@ -428,7 +573,7 @@ async function aiGenerate(sources,prompt,opts={}){
 function currentTryConfig(){
  const all=Object.values(current()).filter(Boolean),portrait=all.find(i=>i.slot==='portrait'),garments=all.filter(i=>i.slot!=='portrait');
  const style=state.style&&state.style!=='keep'?state.style:'studio';
- const raw=PoseLib.compose({poses:state.poses,garments:garments.map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length})),person:portrait?'portrait':'mannequin',style,keepBg:false,lang:state.promptLang,extra:''});
+ const raw=PoseLib.compose({poses:state.poses,garments:garments.map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length})),person:portrait?'portrait':'mannequin',style,keepBg:false,lang:state.promptLang,extra:state.extra||''});
  return {all,portrait,garments,style,prompt:state.neutral!==false?PoseLib.neutralize(raw,state.promptLang):raw};
 }
 async function enqueueCurrentTry(){
@@ -438,7 +583,7 @@ async function enqueueCurrentTry(){
  const imgs=await Promise.all(garments.map(itemData));
  const source=portrait?await itemData(portrait):'mannequin.webp';
  const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
- await enqueueTry({name:state.name,map:{...state.map},poses:state.poses.map(p=>({...p})),style,aspect:state.aspect,prompt,sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
+ await enqueueTry({name:state.name,map:{...state.map},poses:state.poses.map(p=>({...p})),style,aspect:state.aspect,prompt,extra:state.extra||'',sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
 }
 function tryForm(){
  if(!Object.values(current()).some(i=>i&&i.slot!=='portrait')){toast('请先选择至少一件服装单品');return}
@@ -463,7 +608,7 @@ function tryForm(){
   const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
   if(!promptDirty)refreshPrompt(true);
   const prompt=promptText.value.trim();if(!prompt)throw Error('请填写试穿提示词，或点击「重新生成提示词」。');
-  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:langSel.value,neutral:neutral.checked});
+  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,extra:extra.value.trim(),sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:langSel.value,neutral:neutral.checked});
   finish('已加入试穿队列，完成后会保存到试穿记录');
  });
  const cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null;
@@ -477,7 +622,7 @@ function tryForm(){
  const checks=el('div',undefined,'checks');
  const nLabel=el('label',undefined,'check-row');neutral=el('input');neutral.type='checkbox';neutral.checked=state.neutral!==false;nLabel.append(neutral,el('span','减少误拦截（发送前改写为中性电商描述）'));
  checks.append(nLabel);area.append(checks);
- extra=el('textarea');extra.value='';extra.placeholder='补充要求，例如：保留原来的发型和妆容；不要改变背景。';field(area,'补充要求（可选，仅本次生成）',extra);
+ extra=el('textarea');extra.value=state.extra||'';extra.placeholder='补充要求，例如：保留原来的发型和妆容；不要改变背景。';field(area,'补充要求（可选，随记录保存）',extra);
  promptText=el('textarea');promptText.className='prompt-box';promptText.rows=8;promptText.oninput=()=>{promptDirty=true};
  const promptActions=el('div',undefined,'actions');
  promptActions.append(button('重新生成提示词',()=>{promptDirty=false;refreshPrompt(true);toast('已按当前选择重新生成')}),button('复制',()=>{navigator.clipboard?.writeText(promptText.value).then(()=>toast('提示词已复制')).catch(()=>toast('复制失败，请手动选择文本'))}));
@@ -487,27 +632,36 @@ function tryForm(){
  area.append(promptDetails);refreshPrompt(true);
 }
 let historyGallery=null;
-function historyInfoHtml(h){
- const items=(h.items||[]).map(it=>{const l=it.length&&PoseLib.lengthOf(it.length);return `<p>${escHtml(slotNames[it.slot]||it.slot)} · ${escHtml(it.name)}${l?' · '+escHtml(l[1]):''}</p>`}).join('');
+async function historyInfoHtml(h){
+ const rows=await Promise.all((h.items||[]).map(async it=>{
+  const l=it.length&&PoseLib.lengthOf(it.length);
+  const label=`${slotNames[it.slot]||it.slot} · ${it.name}${l?' · '+l[1]:''}`;
+  const item=byId(it.id);
+  let thumb='';
+  if(item){try{thumb=`<img src="${escHtml(await itemData(item))}" alt="${escHtml(it.name)}" loading="lazy">`}catch(e){}}
+  return `<div class="lg-item-row"><span class="lg-item-name">${escHtml(label)}</span>${thumb||'<span class="lg-item-noimg" aria-hidden="true"></span>'}</div>`;
+ }));
  const poses=(h.poses||[]).map(p=>`<p>${escHtml(PoseLib.desc(p.id,p.ai,'zh')||p.id)}</p>`).join('');
+ const extra=h.extra?`<div class="lg-info-block"><b>补充要求</b><p>${escHtml(h.extra)}</p></div>`:'';
  const prompt=h.prompt?`<details><summary>查看当时的提示词</summary><pre>${escHtml(h.prompt)}</pre></details>`:'';
- return `<h4>${escHtml(h.name)}</h4><p class="lg-meta">${escHtml(h.mode)} · ${escHtml(new Date(h.at).toLocaleString('zh-CN'))}</p><div class="lg-info-block"><b>当时的搭配</b>${items||'<p>无</p>'}</div>${poses?`<div class="lg-info-block"><b>姿势参考</b>${poses}</div>`:''}${prompt}<button type="button" class="lg-load-look" data-load-history="${escHtml(h.id)}">加载穿搭</button>`;
+ return `<h4>${escHtml(h.name)}</h4><p class="lg-meta">${escHtml(h.mode)} · ${escHtml(new Date(h.at).toLocaleString('zh-CN'))}</p><div class="lg-info-block"><b>当时的搭配</b><div class="lg-items">${rows.join('')||'<p>无</p>'}</div></div>${poses?`<div class="lg-info-block"><b>姿势参考</b>${poses}</div>`:''}${extra}${prompt}<button type="button" class="lg-load-look" data-load-history="${escHtml(h.id)}">加载穿搭</button>`;
 }
 async function loadHistoryLook(h){
- await change(s=>{s.map={...h.map};s.name=h.name;if(Array.isArray(h.poses))s.poses=h.poses.map(p=>({...p}));if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});
+ await change(s=>{s.map={...h.map};s.name=h.name;s.extra=h.extra||'';const poses=(h.poses||[]).filter(p=>PoseLib.get(p.id));s.poses=poses.length?poses.map(p=>({...p})):[{...DEFAULT_POSE}];if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});
  if(historyGallery){try{historyGallery.closeGallery()}catch(e){historyGallery.destroy(true)}}
  tab='items';render();toast('已载入记录中的搭配');
 }
-function openHistoryGallery(id){
+async function openHistoryGallery(id){
  if(typeof lightGallery==='undefined'){toast('图片浏览插件加载失败');return}
- const items=state.history.filter(h=>(!h.status||h.status==='done')&&h.result).map(h=>({id:h.id,src:h.result,subHtml:historyInfoHtml(h)}));
- const index=items.findIndex(x=>x.id===id);
+ const records=state.history.filter(h=>(!h.status||h.status==='done')&&h.result);
+ const index=records.findIndex(x=>x.id===id);
  if(index<0)return;
+ const items=await Promise.all(records.map(async h=>({src:h.result,subHtml:await historyInfoHtml(h)})));
  if(historyGallery){historyGallery.destroy(true);historyGallery=null}
  historyGallery=lightGallery($('#history-gallery'),{
   plugins:window.lgZoom?[window.lgZoom]:[],
   dynamic:true,
-  dynamicEl:items.map(x=>({src:x.src,subHtml:x.subHtml})),
+  dynamicEl:items,
   speed:300,
   download:false,
   counter:false,
@@ -529,7 +683,7 @@ function openHistoryGallery(id){
  });
  historyGallery.openGallery(index);
 }
-$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#save-look').onclick=saveLook;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 document.addEventListener('click',e=>{if(!e.target.closest?.('#item-menu'))hideItemMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideItemMenu()});
 document.addEventListener('scroll',hideItemMenu,true);
@@ -537,19 +691,22 @@ window.addEventListener('blur',hideItemMenu);
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-load-history]');if(!b)return;const h=state.history.find(x=>x.id===b.dataset.loadHistory);if(h)loadHistoryLook(h)});
 let lgWheelLock=0;
 document.addEventListener('wheel',e=>{const outer=document.querySelector('.lg-outer');if(!outer||!outer.contains(e.target))return;if(e.target.closest?.('.lg-sub-html'))return;if(Date.now()-lgWheelLock<120)return;lgWheelLock=Date.now();e.preventDefault();const btn=document.querySelector(e.deltaY<0?'.lg-zoom-in':'.lg-zoom-out');if(btn)btn.click()},{passive:false});
-window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.status==='processing')||state.history.some(h=>h.status==='queued'||h.status==='running')||tryRunning||tryQueue.length>0;if(busy){e.preventDefault();e.returnValue='';return ''}});
+window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.status==='processing')||(state.myPoses||[]).some(p=>p.status==='processing')||state.history.some(h=>h.status==='queued'||h.status==='running')||tryRunning||tryQueue.length>0;if(busy){e.preventDefault();e.returnValue='';return ''}});
 (async()=>{
  try{poseMeta=await PoseLib.load()}catch(e){poseMeta={poses:[]};poseLoadError=e.message}
  try{
   db=await openDb();
   const saved=await read();
   if(saved)state={...state,...saved,map:saved.map&&typeof saved.map==='object'?{...saved.map}:{...defaultMap},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
+  if(!Array.isArray(state.myPoses))state.myPoses=[];
+  PoseLib.setCustom(state.myPoses);
   if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
   state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}if(x.origin==='我的单品')x.origin='我的'});
+  state.myPoses.forEach(p=>{if(p.status==='processing'){p.status='error';p.error='上次生成未完成，请重试'}});
   state.history.forEach(h=>{if(h.status==='queued'||h.status==='running'){h.status='error';h.error='上次生成未完成，请重试'}});
   Object.keys(state.map).forEach(k=>{const it=state.items.find(x=>x.id===state.map[k]);if(it&&it.status&&it.status!=='ready')delete state.map[k]});
-  delete state.model;delete state.extra;
+  delete state.model;delete state.looks;
   const storedKey=getStoredKey();
   if(!storedKey&&state.apiKey){setStoredKey(state.apiKey);key=state.apiKey}else{key=storedKey||state.apiKey||''}
   delete state.apiKey;

@@ -7,3 +7,4 @@
 - 裙长：超短/短款/及膝/中长/长款。
 - API：OpenAI/Gemini/Seedream/自定义；Key 存 localStorage，可走 /api/proxy；补充不保存。
 - 改资源跑 bump-version.py。
+- 每次任务完成后要提交代码。

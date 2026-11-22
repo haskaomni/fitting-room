@@ -54,6 +54,7 @@
 
   // ---------- 姿势数据 ----------
   let meta = null;
+  let custom = [];
   const poseMap = new Map();
   async function load() {
     if (meta) return meta;
@@ -65,7 +66,13 @@
     meta.poses.forEach(p => poseMap.set(p.id, p));
     return meta;
   }
-  function all() { return meta ? meta.poses : []; }
+  function setCustom(list) {
+    custom = Array.isArray(list) ? list.filter(p => p && p.id && Array.isArray(p.angles) && p.angles.length) : [];
+    poseMap.clear();
+    if (meta) meta.poses.forEach(p => poseMap.set(p.id, p));
+    custom.forEach(p => poseMap.set(p.id, p));
+  }
+  function all() { const preset = meta ? meta.poses : []; return custom.length ? [...custom, ...preset] : preset; }
   function get(id) { return poseMap.get(id) || null; }
   function angle(id, ai) {
     const p = get(id);
@@ -470,7 +477,7 @@
 
   window.PoseLib = {
     PROV, STYLES, ASPECTS, DEFAULT_API, SLOT_EN, LENGTHS, lengthOf,
-    load, all, get, angle, desc,
+    load, all, get, angle, desc, setCustom,
     compose, neutralize, genOnce, testConnection, nice,
     toJpeg, blobToDataURL, modelOf, proto, root, normBase
   };

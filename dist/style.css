@@ -39,7 +39,7 @@ dialog{overflow:auto}
 .pose-card.pending{opacity:.72;cursor:wait}
 .pose-card.pending:hover{border-color:#e0dbd5}
 .pose-status{position:absolute;left:7px;top:7px;z-index:2;background:#332c2a;color:#fff;border-radius:20px;padding:3px 8px;font-size:11px;line-height:1.2}
-.pose-status.bad{background:#8b394f}
+.pose-status.bad{background:#8b394f;cursor:pointer}
 .pose-card .retry-btn{margin-top:auto;align-self:flex-start;background:#fff}
 .pose-head{display:flex;align-items:center;gap:10px}
 .pose-thumb{width:100%;aspect-ratio:3/4;object-fit:contain;background:#f6f3ef;border-radius:8px}

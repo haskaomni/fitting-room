@@ -97,10 +97,19 @@ function poseCard(p,refresh){
  const thumb=pic(a.thumb||a.src,p.zh,'pose-thumb');thumb.loading='lazy';card.append(thumb,el('b',p.zh),el('small',p.line+' · '+p.cat));
  if(p.custom)card.addEventListener('contextmenu',e=>{e.preventDefault();showMenu(e.clientX,e.clientY,p.zh,[{label:'重命名',fn:()=>renamePose(p)},{label:'删除姿势',fn:()=>deletePose(p.id),danger:true}])});
  if(pending){
-  card.append(el('span',p.status==='error'?'生成失败':'AI 生成中…'+(p.progress?` ${p.progress}/5`:''),'pose-status'+(p.status==='error'?' bad':'')));
-  if(p.status==='error'){
+  const failed=p.status==='error',reason=p.error||'未知原因';
+  const badge=el('span',failed?'! 生成失败':'AI 生成中…'+(p.progress?` ${p.progress}/5`:''),'pose-status'+(failed?' bad':''));
+  if(failed){
+   badge.tabIndex=0;badge.setAttribute('role','button');badge.setAttribute('aria-label','生成失败：'+reason);badge.title='生成失败：'+reason;
+   badge.onmouseenter=()=>showTip(badge,'生成失败：'+reason);
+   badge.onfocus=()=>showTip(badge,'生成失败：'+reason);
+   badge.onmouseleave=hideTip;badge.onblur=hideTip;
+   badge.onclick=e=>{e.stopPropagation();toast('生成失败：'+reason)};
+  }
+  card.append(badge);
+  if(failed){
    const retry=button('重试生成',e=>{e.stopPropagation();preprocessPose(p.id)},'retry-btn');
-   retry.title=p.error||'生成失败';
+   retry.title='生成失败：'+reason;
    card.append(retry);
   }
   return card;

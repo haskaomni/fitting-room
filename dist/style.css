@@ -111,3 +111,4 @@ details.raw{margin-top:12px;font-size:13px}details.raw summary{cursor:pointer;co
 .item-card-box .card b{bottom:26px;font-size:14px;line-height:1.35}
 .item-card-box .card small{bottom:8px;font-size:11px}
 .item-card-box .card.selected:after{z-index:3}
+html.lg-on,html.lg-on body{overflow:hidden!important}

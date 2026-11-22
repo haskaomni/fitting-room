@@ -72,9 +72,9 @@ details.raw{margin-top:12px;font-size:13px}details.raw summary{cursor:pointer;co
 .zoom-btn{position:absolute;right:6px;bottom:6px;z-index:2;width:26px;height:26px;padding:0;display:grid;place-items:center;border-radius:50%;color:#6b4a52;background:#fff;box-shadow:0 1px 4px #0002}
 .zoom-btn:hover{border-color:#a36a78;background:#fff6f8}
 .zoom-btn svg{display:block}
-.retry-btn{justify-self:end;font-size:12px;padding:3px 9px;border-radius:20px;color:#8b394f}
+.retry-btn{font-size:12px;padding:3px 9px;border-radius:20px;color:#8b394f}
+.item-card-box .retry-btn{position:absolute;top:6px;right:6px;z-index:3;background:#fff;box-shadow:0 1px 4px #0002}
 .zoom-preview{max-height:70vh}
-.queue-status{margin:8px 1px 0;font-size:13px}
 .card-placeholder{display:grid;place-items:center;height:126px;background:#f6f3ef;color:#756f69;font-size:13px}
 .card-placeholder.bad{color:#8b394f;background:#fbf1f2}
 .history-img{cursor:zoom-in}

@@ -263,8 +263,6 @@ async function render(){
  $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):''));
  $('#look-name').textContent=state.name;
  $('#save-look').disabled=$('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
- const activeJobs=state.history.filter(h=>h.status==='queued'||h.status==='running'),qs=$('#queue-status');
- if(qs){qs.hidden=!activeJobs.length;qs.textContent=activeJobs.length?`试穿队列：${activeJobs.filter(h=>h.status==='running').length} 个进行中，${activeJobs.filter(h=>h.status==='queued').length} 个等待`:''}
  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  const p=$('#panel'),keepPoseScroll=tab==='pose'&&lastRenderedTab==='pose',panelScroll=keepPoseScroll?p.scrollTop:0;p.replaceChildren();const grid=el('div',undefined,'grid');
@@ -274,18 +272,18 @@ async function render(){
   const pending=i.status&&i.status!=='ready',cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
-   b.append(el('span',i.status==='error'?'预处理失败':'AI 预处理中…','item-status'+(i.status==='error'?' bad':'')));
+   if(i.status!=='error')b.append(el('span','AI 预处理中…','item-status'));
   }
   const z=button('',()=>zoomItem(i),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='放大浏览';z.setAttribute('aria-label','放大浏览 '+i.name);
   box.append(b,z);cell.append(box);
   cell.addEventListener('contextmenu',e=>{if(i.origin==='预设'){e.preventDefault();toast('预设单品不可删除');return}e.preventDefault();showItemMenu(e.clientX,e.clientY,i)});
-  if(i.status==='error')cell.append(button('重试预处理',()=>preprocessItem(i.id),'retry-btn'));
+  if(i.status==='error')box.append(button('重试预处理',()=>preprocessItem(i.id),'retry-btn'));
   grid.append(cell);
   itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message));
  }
  }else if(tab==='looks'){const looks=[...state.looks].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));p.append(row(el('h3','我的搭配'),el('small',looks.length+' 个')));if(!looks.length)p.append(el('p','还没有保存搭配。调整好搭配后点「另存搭配」。','empty'));else{p.append(grid);for(const l of looks){const b=card(l.name,l.origin==='我的套装'?'我的搭配':l.origin,Object.keys(slotNames).every(k=>l.map[k]===state.map[k])&&l.name===state.name&&samePoses(l.poses||[],state.poses),async()=>{await change(s=>{s.map={...l.map};s.name=l.name;if(Array.isArray(l.poses))s.poses=l.poses.map(p=>({...p}));if(l.style)s.style=l.style});toast('已穿上「'+l.name+'」')});grid.append(b);lookPic(l.map).then(src=>b.prepend(pic(src,l.name))).catch(e=>toast(e.message))}}
  }else if(tab==='pose'){renderPoseTab(p)
- }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));const active=state.history.filter(h=>h.status==='queued'||h.status==='running');if(active.length)p.append(el('p',`试穿队列：${active.filter(h=>h.status==='running').length} 个进行中，${active.filter(h=>h.status==='queued').length} 个等待`,'muted queue-status'));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done){b.prepend(pic(h.result,h.name));const z=button('',()=>openHistoryGallery(h.id),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='查看大图';z.setAttribute('aria-label','查看大图 '+h.name);box.append(b,z)}else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')));box.append(b)}cell.append(box);if(h.status==='error')cell.append(button('重试生成',()=>retryHistory(h),'retry-btn'));grid.append(cell)}}}
+ }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',sub=done?h.mode:(h.status==='running'?'生成中…':h.status==='error'?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done){b.prepend(pic(h.result,h.name));const z=button('',()=>openHistoryGallery(h.id),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='查看大图';z.setAttribute('aria-label','查看大图 '+h.name);box.append(b,z)}else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(h.status==='error'?' bad':'')));box.append(b)}if(h.status==='error')box.append(button('重试生成',()=>retryHistory(h),'retry-btn'));cell.append(box);grid.append(cell)}}}
  if(tab==='pose')p.scrollTop=panelScroll;lastRenderedTab=tab;
 }
 function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
@@ -500,6 +498,7 @@ window.addEventListener('blur',hideItemMenu);
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-load-history]');if(!b)return;const h=state.history.find(x=>x.id===b.dataset.loadHistory);if(h)loadHistoryLook(h)});
 let lgWheelLock=0;
 document.addEventListener('wheel',e=>{const outer=document.querySelector('.lg-outer');if(!outer||!outer.contains(e.target))return;if(e.target.closest?.('.lg-sub-html'))return;if(Date.now()-lgWheelLock<120)return;lgWheelLock=Date.now();e.preventDefault();const btn=document.querySelector(e.deltaY<0?'.lg-zoom-in':'.lg-zoom-out');if(btn)btn.click()},{passive:false});
+window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.status==='processing')||state.history.some(h=>h.status==='queued'||h.status==='running');if(busy){e.preventDefault();e.returnValue='';return ''}});
 (async()=>{
  try{poseMeta=await PoseLib.load()}catch(e){poseMeta={poses:[]};poseLoadError=e.message}
  try{

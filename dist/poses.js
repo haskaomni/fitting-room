@@ -35,6 +35,13 @@
   ];
 
   const SLOT_EN = { portrait: 'portrait', hair: 'hair', dress: 'dress', outer: 'outerwear', top: 'top', bottom: 'bottom', socks: 'socks', shoes: 'shoes' };
+  const LENGTHS = [
+    ['mini', '短款（膝上）', 'short/mini, hemline above the knee at mid-thigh'],
+    ['knee', '及膝', 'knee-length, hemline at the knee'],
+    ['midi', '中长', 'midi length, hemline at mid-calf'],
+    ['long', '长款', 'long/maxi, hemline at the ankle']
+  ];
+  const lengthOf = key => LENGTHS.find(x => x[0] === key) || null;
   const ASPECTS = [
     ['2:3', '2:3 竖图（推荐全身）'], ['3:4', '3:4 竖图'], ['1:1', '1:1 方图'],
     ['4:3', '4:3 横图'], ['16:9', '16:9 横图'], ['auto', '自动']
@@ -387,6 +394,8 @@
     const keepBg = !!o.keepBg && photo;
     const extra = String(o.extra || '').trim();
     const hasSlot = slot => garments.some(g => g.slot === slot);
+    const withLength = garments.filter(g => lengthOf(g.length));
+    const unknownDresses = garments.filter(g => g.slot === 'dress' && !lengthOf(g.length));
     const noShoes = !hasSlot('shoes'), noSocks = !hasSlot('socks');
     const P = 1, G = garments.length, S = poses.length;
     const rP = refRange(1, 1, lang === 'en');
@@ -403,9 +412,11 @@
         : portrait
         ? 'Subject: an adult fashion model matching the face and identity of the person in image 1. Preserve their facial features, hairstyle, skin tone and adult appearance; generate a natural full-body fashion model.'
         : 'Subject: an adult fashion model with the pose and body type shown by the mannequin in image 1. Always adult proportions.');
-      if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every selected garment faithfully — cut, color, fabric, pattern and layering' +
-        (garments.length ? ': ' + garments.map(g => `${SLOT_EN[g.slot] || g.slot}: ${g.name}`).join('; ') : '') +
+      if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every selected garment faithfully — cut, length, color, fabric, pattern and layering' +
+        (garments.length ? ': ' + garments.map(g => { const l = lengthOf(g.length); return `${SLOT_EN[g.slot] || g.slot}: ${g.name}${l ? ' (' + l[2] + ')' : ''}`; }).join('; ') : '') +
         '. Replace the original clothing entirely. Only use the selected garment categories; do not invent extra layers or accessories. Never draw the mannequin or a blank body.');
+      if (withLength.length) L.push('Garment length: ' + withLength.map(g => `${SLOT_EN[g.slot] || g.slot} ${g.name} — ${lengthOf(g.length)[2]}`).join('; ') + '. Preserve the exact hemline and length of each garment; do not lengthen or shorten it. In particular, never turn a short dress into a midi or long dress.');
+      if (unknownDresses.length) L.push('Dress length: preserve the exact hemline and length shown in the dress reference image; do not lengthen or shorten it.');
       if (noShoes || noSocks) {
         let f = [];
         if (noShoes && noSocks) f.push('Footwear: the subject is barefoot and wears no socks, stockings or shoes. Do not add sneakers, boots, sandals, slippers or any footwear.');
@@ -430,9 +441,11 @@
         : portrait
         ? '人物：一位成年时装模特，面部与身份特征参考第 1 张人像。保留其五官、发型、肤色与成年人特征，生成自然的全身模特。'
         : '人物：一位成年时装模特，姿势与体型参考第 1 张白模。始终为成年人比例。');
-      if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、颜色、面料、图案与叠穿' +
-        (garments.length ? '：' + garments.map(g => `${g.slotName || g.slot} ${g.name}`).join('；') : '') +
+      if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、长度、颜色、面料、图案与叠穿' +
+        (garments.length ? '：' + garments.map(g => { const l = lengthOf(g.length); return `${g.slotName || g.slot} ${g.name}${l ? '（' + l[1] + '）' : ''}`; }).join('；') : '') +
         '。完全替换原有衣物，只使用所选服装类别，不要自行增加额外层次或配饰，不要画出人台或空白身体。');
+      if (withLength.length) L.push('服装长度：' + withLength.map(g => `${g.slotName || g.slot} ${g.name}——${lengthOf(g.length)[1]}`).join('；') + '。严格保持每件单品的下摆和长度，不要加长或缩短；尤其不要把短款连衣裙变成长裙。');
+      if (unknownDresses.length) L.push('连衣裙长度：以下摆参考图中的实际长度为准，不要加长或缩短。');
       if (noShoes || noSocks) {
         let f = [];
         if (noShoes && noSocks) f.push('鞋袜：人物赤脚，不穿袜子、长袜或鞋子。不要生成运动鞋、靴子、凉鞋、拖鞋或任何鞋类。');
@@ -453,7 +466,7 @@
   }
 
   window.PoseLib = {
-    PROV, STYLES, ASPECTS, DEFAULT_API, SLOT_EN,
+    PROV, STYLES, ASPECTS, DEFAULT_API, SLOT_EN, LENGTHS, lengthOf,
     load, all, get, angle, desc,
     compose, neutralize, genOnce, testConnection, nice,
     toJpeg, blobToDataURL, modelOf, proto, root, normBase

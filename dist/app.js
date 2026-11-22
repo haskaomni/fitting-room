@@ -4,7 +4,7 @@ const slotNames={portrait:'人像',hair:'发型',dress:'连衣裙',outer:'外套
 const uploadKind={portrait:'portrait',hair:'hair',dress:'dress',outer:'outer',top:'shirt',bottom:'skirt',socks:'socks',shoes:'sneaker'};
 const seedItems=[
  ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
- ['noir','黑色无袖连衣裙','dress','dress'],['floral','雾蓝碎花裙','dress','dress'],['dots','红色波点吊带裙','dress','dress'],
+ ['noir','黑色无袖连衣裙','dress','dress','knee'],['floral','雾蓝碎花裙','dress','dress','midi'],['dots','红色波点吊带裙','dress','dress','midi'],
  ['camel','驼色短西装','outer','outer'],['jacket','靛蓝牛仔夹克','outer','outer'],['cream','奶油白针织开衫','outer','outer'],
  ['iv','象牙白长袖衬衫','top','shirt'],['bl','浅蓝短袖衬衫','top','shirt'],['pk','豆沙粉圆领衫','top','tee'],
  ['sk','炭灰百褶裙','bottom','skirt'],['tr','墨绿直筒裤','bottom','trousers'],
@@ -12,7 +12,7 @@ const seedItems=[
  ['rib','白色罗纹短袜','socks','socks'],['knee','炭灰过膝袜','socks','socks'],['ruffle','浅粉花边短袜','socks','socks'],
  ['mary','酒红玛丽珍鞋','shoes','mary'],
  ['wh','白色运动鞋','shoes','sneaker'],['gr','灰色休闲鞋','shoes','sneaker']
-].map(([id,name,slot,kind])=>({id,name,slot,kind,photo:'catalog/'+id+'.webp',origin:'预设'}));
+].map(([id,name,slot,kind,length])=>({id,name,slot,kind,length,photo:'catalog/'+id+'.webp',origin:'预设'}));
 const defaultMap={top:'iv',bottom:'sk',shoes:'wh'};
 const DEFAULT_POSE={id:'full_single_P017',ai:0};
 const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',neutral:true};
@@ -120,10 +120,10 @@ async function lookPic(map){
  await Promise.all(items.map((item,index)=>drawItem(ctx,item,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell)));
  return cv.toDataURL();
 }
-function preprocessPrompt(slot){
+function preprocessPrompt(slot,length){
  if(slot==='portrait')return `Edit this portrait photo into a clean model reference image. Keep the person's face, identity, hairstyle, skin tone and expression; remove the background and replace it with a clean neutral light-grey studio background. Center the person, natural lighting, no text, no watermark, no border, square 1:1 composition. Do not change the person's identity or facial features.`;
- const kind=PoseLib.SLOT_EN[slot]||'product';
- return `Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style. Do not change the product's design, color, fabric, pattern, material or details. Do not add extra garments or accessories.`;
+ const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'?PoseLib.lengthOf(length):null,lengthLine=len?` This is a ${len[2]} dress. Preserve the exact hemline and length; do not lengthen or shorten it.`:'';
+ return `Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style.${lengthLine} Do not change the product's design, length, hemline, proportions, silhouette, color, fabric, pattern, material or details. Do not shorten or lengthen the garment. Do not add extra garments or accessories.`;
 }
 async function squareDataURL(src,size=1024){
  const im=await loadImage(src);
@@ -140,7 +140,7 @@ async function preprocessItem(id){
   if(!it)return;
   const source=it.original||it.photo;
   if(!source)throw Error('缺少原始图片');
-  const r=await aiGenerate([source],preprocessPrompt(it.slot),{aspect:'1:1'});
+  const r=await aiGenerate([source],preprocessPrompt(it.slot,it.length),{aspect:'1:1'});
   const square=await squareDataURL(r.data,1024);
   await change(s=>{const x=s.items.find(y=>y.id===id);if(x){x.photo=square;x.status='ready';delete x.error}});
   toast('「'+it.name+'」预处理完成，可以选用');
@@ -182,7 +182,7 @@ async function retryHistory(h){
  const source=portrait?await itemData(portrait):'mannequin.webp';
  const poseImgs=(h.poses||[]).map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
  const sources=[source,...imgs,...poseImgs];
- await enqueueTry({name:h.name,map:h.map,poses:h.poses||[],style:h.style,aspect:h.aspect,prompt:h.prompt,sources,source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:state.promptLang,neutral:state.neutral});
+ await enqueueTry({name:h.name,map:h.map,poses:h.poses||[],style:h.style,aspect:h.aspect,prompt:h.prompt,sources,source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
  finish('已重新加入试穿队列');
 }
 async function zoomItem(it){
@@ -199,7 +199,7 @@ async function zoomItem(it){
   }else{
    a.append(el('p','AI 预处理完成后才能选用。','muted'));
   }
-  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot],'muted'),a);
+  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot]+(it.length&&PoseLib.lengthOf(it.length)?' · '+PoseLib.lengthOf(it.length)[1]:''),'muted'),a);
  }catch(e){
   body.replaceChildren(el('p',e.message,'notice'));
   throw e;
@@ -277,7 +277,7 @@ async function render(){
  if(tab==='items'){
  const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
  for(const i of allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a))){
-  const pending=i.status&&i.status!=='ready',cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin,state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
+  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lengthOf(i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
    if(i.status!=='error')b.append(el('span','AI 预处理中…','item-status'));
@@ -325,6 +325,7 @@ function addForm(initial){
  },'paste-button');
  const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
  const preview=el('div'),name=field(body,'单品名称',input());
+ const lengthSel=target==='dress'?field(body,'长度',select([['','未指定'],...PoseLib.LENGTHS.map(([k,zh])=>[k,zh])],'')):null;
  body.append(el('p','保存后会进行 AI 预处理：去除人物与背景、平整衣物、统一为 1024×1024 正方形；处理完成前不能选用。','muted'));
  body.insertBefore(paste,name.previousElementSibling);
  body.insertBefore(status,name.previousElementSibling);
@@ -352,6 +353,7 @@ function addForm(initial){
   const n=name.value.trim();if(!photo||!n)throw Error('请添加图片并填写单品名称。');
   if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再进行单品 AI 预处理。');
   const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的',kind:uploadKind[target],status:'processing',createdAt:Date.now()};
+  if(lengthSel&&lengthSel.value)it.length=lengthSel.value;
   await change(s=>{s.items.push(it)});
   finish('已加入衣橱，正在后台预处理');
   preprocessItem(it.id);
@@ -415,7 +417,7 @@ function tryForm(){
  let promptText=null,styleSel=null,langSel=null,extra=null,aspectSel=null,neutral=null,promptDirty=false,currentPrompt='';
  function opt(label,node){const w=el('div',undefined,'opt');const l=el('label',label);node.id=uid();l.htmlFor=node.id;w.append(l,node);return w}
  function buildPrompt(){
-  const selected=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait').map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot]}));
+  const selected=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait').map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length}));
   const raw=PoseLib.compose({poses:state.poses,garments:selected,person:portrait?'portrait':'mannequin',style:styleSel.value,keepBg:false,lang:langSel.value,extra:extra.value});
   return {raw,final:neutral.checked?PoseLib.neutralize(raw,langSel.value):raw};
  }
@@ -431,7 +433,7 @@ function tryForm(){
   const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
   if(!promptDirty)refreshPrompt(true);
   const prompt=promptText.value.trim();if(!prompt)throw Error('请填写试穿提示词，或点击「重新生成提示词」。');
-  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot})),promptLang:langSel.value,neutral:neutral.checked});
+  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:langSel.value,neutral:neutral.checked});
   finish('已加入试穿队列，完成后会保存到试穿记录');
  });
  const cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null;
@@ -456,7 +458,7 @@ function tryForm(){
 }
 let historyGallery=null;
 function historyInfoHtml(h){
- const items=(h.items||[]).map(it=>`<p>${escHtml(slotNames[it.slot]||it.slot)} · ${escHtml(it.name)}</p>`).join('');
+ const items=(h.items||[]).map(it=>{const l=it.length&&PoseLib.lengthOf(it.length);return `<p>${escHtml(slotNames[it.slot]||it.slot)} · ${escHtml(it.name)}${l?' · '+escHtml(l[1]):''}</p>`}).join('');
  const poses=(h.poses||[]).map(p=>`<p>${escHtml(PoseLib.desc(p.id,p.ai,'zh')||p.id)}</p>`).join('');
  const prompt=h.prompt?`<details><summary>查看当时的提示词</summary><pre>${escHtml(h.prompt)}</pre></details>`:'';
  return `<h4>${escHtml(h.name)}</h4><p class="lg-meta">${escHtml(h.mode)} · ${escHtml(new Date(h.at).toLocaleString('zh-CN'))}</p><div class="lg-info-block"><b>当时的搭配</b>${items||'<p>无</p>'}</div>${poses?`<div class="lg-info-block"><b>姿势参考</b>${poses}</div>`:''}${prompt}<button type="button" class="lg-load-look" data-load-history="${escHtml(h.id)}">加载穿搭</button>`;

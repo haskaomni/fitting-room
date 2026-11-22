@@ -36,6 +36,7 @@
 
   const SLOT_EN = { portrait: 'portrait', hair: 'hair', dress: 'dress', outer: 'outerwear', top: 'top', bottom: 'bottom', socks: 'socks', shoes: 'shoes' };
   const LENGTHS = [
+    ['micro', '超短（大腿根部）', 'ultra-short/micro-mini, hemline at the upper thigh'],
     ['mini', '短款（膝上）', 'short/mini, hemline above the knee at mid-thigh'],
     ['knee', '及膝', 'knee-length, hemline at the knee'],
     ['midi', '中长', 'midi length, hemline at mid-calf'],

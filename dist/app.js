@@ -122,7 +122,7 @@ async function lookPic(map){
 }
 function preprocessPrompt(slot,length){
  if(slot==='portrait')return `Edit this portrait photo into a clean model reference image. Keep the person's face, identity, hairstyle, skin tone and expression; remove the background and replace it with a clean neutral light-grey studio background. Center the person, natural lighting, no text, no watermark, no border, square 1:1 composition. Do not change the person's identity or facial features.`;
- const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'?PoseLib.lengthOf(length):null,lengthLine=len?` This is a ${len[2]} dress. Preserve the exact hemline and length; do not lengthen or shorten it.`:'';
+ const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'?PoseLib.lengthOf(length):null,lengthLine=len?` This dress is ${len[2]}. Preserve the exact hemline and length; do not lengthen or shorten it.`:'';
  return `Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style.${lengthLine} Do not change the product's design, length, hemline, proportions, silhouette, color, fabric, pattern, material or details. Do not shorten or lengthen the garment. Do not add extra garments or accessories.`;
 }
 async function squareDataURL(src,size=1024){

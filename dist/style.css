@@ -139,3 +139,5 @@ main{flex:1;min-height:0;width:100%;margin:0 auto;padding:18px 32px 24px;display
 .history-cell .card img{object-fit:contain}
 .history-cell .card{background:transparent}
 .history-cell .card img{background:transparent}
+.try-actions{display:flex;gap:8px;width:100%}
+.try-actions .primary{flex:1}

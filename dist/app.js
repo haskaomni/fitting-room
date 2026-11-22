@@ -285,6 +285,7 @@ async function render(){
  $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):''));
  $('#look-name').textContent=state.name;
  $('#save-look').disabled=$('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
+ $('#enqueue-try').disabled=!hasItems;
  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  const p=$('#panel'),keepPoseScroll=tab==='pose'&&lastRenderedTab==='pose',panelScroll=keepPoseScroll?p.scrollTop:0;p.replaceChildren();const grid=el('div',undefined,'grid');
@@ -424,6 +425,21 @@ async function aiGenerate(sources,prompt,opts={}){
  catch(e){throw Error(PoseLib.nice(e))}
  return {data:await PoseLib.blobToDataURL(r.blob),warn:r.warn};
 }
+function currentTryConfig(){
+ const all=Object.values(current()).filter(Boolean),portrait=all.find(i=>i.slot==='portrait'),garments=all.filter(i=>i.slot!=='portrait');
+ const style=state.style&&state.style!=='keep'?state.style:'studio';
+ const raw=PoseLib.compose({poses:state.poses,garments:garments.map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length})),person:portrait?'portrait':'mannequin',style,keepBg:false,lang:state.promptLang,extra:''});
+ return {all,portrait,garments,style,prompt:state.neutral!==false?PoseLib.neutralize(raw,state.promptLang):raw};
+}
+async function enqueueCurrentTry(){
+ if(!(key||state.apiKey||getStoredKey())){toast('请先在「生成设置」填写 API Key。');return}
+ const {all,portrait,garments,style,prompt}=currentTryConfig();
+ if(!garments.length){toast('请先选择至少一件服装单品');return}
+ const imgs=await Promise.all(garments.map(itemData));
+ const source=portrait?await itemData(portrait):'mannequin.webp';
+ const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
+ await enqueueTry({name:state.name,map:{...state.map},poses:state.poses.map(p=>({...p})),style,aspect:state.aspect,prompt,sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
+}
 function tryForm(){
  if(!Object.values(current()).some(i=>i&&i.slot!=='portrait')){toast('请先选择至少一件服装单品');return}
  const body=modal('试穿这套搭配'),map={...state.map},name=state.name,portrait=byId(map.portrait);
@@ -513,7 +529,7 @@ function openHistoryGallery(id){
  });
  historyGallery.openGallery(index);
 }
-$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#save-look').onclick=saveLook;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#save-look').onclick=saveLook;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 document.addEventListener('click',e=>{if(!e.target.closest?.('#item-menu'))hideItemMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideItemMenu()});
 document.addEventListener('scroll',hideItemMenu,true);

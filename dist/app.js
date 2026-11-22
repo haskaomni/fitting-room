@@ -13,7 +13,7 @@ const seedItems=[
  ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
  ['noir','黑色无袖连衣裙','dress','dress','knee'],['floral','雾蓝碎花裙','dress','dress','midi'],['dots','红色波点吊带裙','dress','dress','midi'],
  ['camel','驼色短西装','outer','outer'],['jacket','靛蓝牛仔夹克','outer','outer'],['cream','奶油白针织开衫','outer','outer'],
- ['iv','象牙白长袖衬衫','top','shirt'],['bl','浅蓝短袖衬衫','top','shirt'],['pk','豆沙粉圆领衫','top','tee'],
+ ['iv','象牙白长袖衬衫','top','shirt','highhip'],['bl','浅蓝短袖衬衫','top','shirt','highhip'],['pk','豆沙粉圆领衫','top','tee','hip'],
  ['sk','炭灰百褶裙','bottom','skirt'],['tr','墨绿直筒裤','bottom','trousers'],
  ['jeans','蓝色直筒牛仔裤','bottom','jeans'],
  ['rib','白色罗纹短袜','socks','socks'],['knee','炭灰过膝袜','socks','socks'],['ruffle','浅粉花边短袜','socks','socks'],
@@ -152,7 +152,7 @@ function preprocessPrompt(slot,length,extra){
   const add=notes?` Additional requirements from the user (apply them): ${notes}.`:'';
   return `Edit this portrait photo into a clean model reference image. Remove the background and replace it with a clean neutral light-grey studio background. Center the person, natural lighting, no text, no watermark, no border, square 1:1 composition. Keep the person's face, identity, hairstyle, skin tone and expression${allow}.${add} Do not change the person's identity beyond the requested changes.`;
  }
- const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'?PoseLib.lengthOf(length):null,lengthLine=len?` This dress is ${len[2]}; preserve its hemline and length${notes?' unless the additional requirements say otherwise':' and do not lengthen or shorten it'}.` : '';
+ const kind=PoseLib.SLOT_EN[slot]||'product',len=slot==='dress'||slot==='top'?PoseLib.lenOf(slot,length):null,lengthLine=len?` This ${kind} is ${len[2]}; preserve its hemline and length${notes?' unless the additional requirements say otherwise':' and do not lengthen or shorten it'}.` : '';
  const base=`Edit this ${kind} product photo into a clean e-commerce catalog image. Remove any person, model, mannequin, background, props and shadows. Keep only the ${kind} itself, neatly laid flat or displayed on an invisible/ghost mannequin, straightened and centered. Pure white seamless background, even studio lighting, no shadows, no text, no watermark, no border. Full product visible, square 1:1 composition, consistent catalog style.${lengthLine}`;
  const keep=notes
   ? `Keep the product's design, length, hemline, proportions, silhouette, color, fabric, pattern, material and details as shown, except for the changes requested in the additional requirements. Additional requirements from the user (apply them): ${notes}.`
@@ -188,7 +188,7 @@ async function preprocessItem(id){
 function posePrompt(cat,extra,view){
  const frame=cat==='上半身'?'upper-body crop from head to waist':'full body from head to toe';
  const notes=String(extra||'').trim(),camera=view?.en||'front view, camera at eye level',label=view?.zh||'正面';
- return `Convert the person in this photo into a clean black-and-white line-art pose reference for fashion design and character drawing. Extract only the body pose, action and limb positions from the source photo; ignore the original clothing, hair details, background, props, lighting and colors. Draw exactly one adult female figure with Japanese anime proportions and a clearly defined chest, waist and hip silhouette, ${frame}, centered on a pure white background. Render the exact same pose and action from a ${camera} (${label}), keeping the limb positions consistent. Use thin black contour lines only: outline the body, add a central body axis line, and mark the shoulders, elbows, wrists, hips, knees and ankles with small circular joint markers to show the three-dimensional body structure. No shading, no color, no gradients, no shadows, no highlights, no rendering, no text, no watermark, no border. Leave the face blank and featureless so facial features can be added later. Non-sexual anatomical mannequin only: no genitalia, no nipples, no explicit content, no realistic skin texture. Only one subject; no other people, props or objects.${notes?` Additional requirements from the user (apply them): ${notes}.`:''}`;
+ return `Convert the person in this photo into a clean black-and-white line-art pose reference for fashion design and character drawing. Extract only the body pose, action and limb positions from the source photo; ignore the original clothing, hair details, background, props, lighting and colors. Draw exactly one adult female figure with Japanese anime proportions and a clearly defined chest, waist and hip silhouette, ${frame}, centered on a pure white background. Render the exact same pose and action from a ${camera} (${label}), keeping the limb positions consistent. If the source photo shows only the upper body and no legs, use this fixed lower-body pose in every view: legs crossed at the ankles, right leg slightly bent, toes turned naturally outward. Keep that lower-body pose identical across all camera angles. If the source photo shows the full body, preserve its original lower-body pose exactly and keep the legs and feet consistent across all angles. Use thin black contour lines only: outline the body, add a central body axis line, and mark the shoulders, elbows, wrists, hips, knees and ankles with small circular joint markers to show the three-dimensional body structure. No shading, no color, no gradients, no shadows, no highlights, no rendering, no text, no watermark, no border. Leave the face blank and featureless so facial features can be added later. Non-sexual anatomical mannequin only: no genitalia, no nipples, no explicit content, no realistic skin texture. Only one subject; no other people, props or objects.${notes?` Additional requirements from the user (apply them): ${notes}.`:''}`;
 }
 async function preprocessPose(id){
  try{
@@ -254,7 +254,8 @@ async function zoomItem(it){
   }else{
    a.append(el('p','AI 预处理完成后才能选用。','muted'));
   }
-  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot]+(it.length&&PoseLib.lengthOf(it.length)?' · '+PoseLib.lengthOf(it.length)[1]:'')+(it.extra?' · 补充要求：'+it.extra:''),'muted'),a);
+  const len=it.length&&PoseLib.lenOf(it.slot,it.length);
+  body.replaceChildren(pic(src,it.name,'preview zoom-preview'),el('p',it.origin+' · '+slotNames[it.slot]+(len?' · '+len[1]:'')+(it.extra?' · 补充要求：'+it.extra:''),'muted'),a);
  }catch(e){
   body.replaceChildren(el('p',e.message,'notice'));
   throw e;
@@ -280,7 +281,8 @@ function editItem(it){
  itemData(it).then(src=>preview.append(pic(src,it.name,'preview add-preview'))).catch(()=>{});
  const name=field(body,'单品名称',input('text',it.name));
  let lengthSel=null;
- if(it.slot==='dress')lengthSel=field(body,'长度',select([['','未指定'],...PoseLib.LENGTHS.map(([k,zh])=>[k,zh])],it.length||''));
+ const lenOpts=PoseLib.lengthsFor(it.slot);
+ if(lenOpts)lengthSel=field(body,'长度',select([['','未指定'],...lenOpts.map(([k,zh])=>[k,zh])],it.length||''));
  const extra=field(body,'补充要求（可选）',textarea(it.extra||''));
  extra.maxLength=300;extra.placeholder=extraPlaceholder(it.slot);
  body.append(el('p','会写入 AI 预处理提示词，用来调整颜色、款式、背景等。','muted'));
@@ -296,7 +298,7 @@ function editItem(it){
   const n=name.value.trim();if(!n)throw Error('请填写单品名称。');
   const len=lengthSel?lengthSel.value:'',note=extra.value.trim(),redo=!reprocessLabel.hidden&&reprocess.checked;
   if(redo&&!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再重新进行单品 AI 预处理。');
-  await change(s=>{const x=s.items.find(y=>y.id===it.id);if(!x)return;x.name=n;if(x.slot==='dress'){if(len)x.length=len;else delete x.length}if(note)x.extra=note;else delete x.extra});
+  await change(s=>{const x=s.items.find(y=>y.id===it.id);if(!x)return;x.name=n;if(lenOpts){if(len)x.length=len;else delete x.length}if(note)x.extra=note;else delete x.extra});
   finish(redo?'单品设置已保存，正在按补充要求重新预处理':'单品设置已保存');
   if(redo)preprocessItem(it.id);
  });
@@ -360,7 +362,7 @@ async function render(){
  if(tab==='items'){
  const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
  for(const i of allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a))){
-  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lengthOf(i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
+  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lenOf(i.slot,i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
    if(i.status!=='error')b.append(el('span','AI 预处理中…','item-status'));
@@ -413,7 +415,7 @@ function addForm(initial){
  },'paste-button');
  const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
  const preview=el('div'),name=field(body,'单品名称',input());
- const lengthSel=target==='dress'?field(body,'长度',select([['','未指定'],...PoseLib.LENGTHS.map(([k,zh])=>[k,zh])],'')):null;
+ const lengthSel=PoseLib.lengthsFor(target)?field(body,'长度',select([['','未指定'],...PoseLib.lengthsFor(target).map(([k,zh])=>[k,zh])],'')):null;
  const extra=field(body,'补充要求（可选）',textarea());
  extra.maxLength=300;extra.placeholder=extraPlaceholder(target);
  body.append(el('p','补充要求会写入 AI 预处理提示词，用来调整颜色、款式、背景等；留空则按标准流程处理。','muted'));
@@ -472,7 +474,7 @@ function addPoseForm(initial){
  const cat=field(body,'构图',select([['全身','全身'],['上半身','上半身']],'全身'));
  const extra=field(body,'补充要求（可选）',textarea());
  extra.maxLength=300;extra.placeholder='例如：侧身站立、双手插腰、一条腿向前。';
- body.append(el('p','请上传单人、姿势清晰的照片。保存后会生成 5 个角度（正面、俯拍、仰拍、侧面、斜侧）的黑白人体结构线稿：关节圆圈、中轴线、轮廓线，面部留白。处理完成前不能选用。','muted'));
+ body.append(el('p','请上传单人、姿势清晰的照片。保存后会生成 5 个角度（正面、俯拍、仰拍、侧面、斜侧）的黑白人体结构线稿：关节圆圈、中轴线、轮廓线，面部留白。半身照会自动补齐统一的站姿，避免各角度下肢不一致。处理完成前不能选用。','muted'));
  body.insertBefore(paste,name.previousElementSibling);
  body.insertBefore(status,name.previousElementSibling);
  body.insertBefore(preview,name.previousElementSibling);
@@ -634,7 +636,7 @@ function tryForm(){
 let historyGallery=null;
 async function historyInfoHtml(h){
  const rows=await Promise.all((h.items||[]).map(async it=>{
-  const l=it.length&&PoseLib.lengthOf(it.length);
+  const l=it.length&&PoseLib.lenOf(it.slot,it.length);
   const label=`${slotNames[it.slot]||it.slot} · ${it.name}${l?' · '+l[1]:''}`;
   const item=byId(it.id);
   let thumb='';

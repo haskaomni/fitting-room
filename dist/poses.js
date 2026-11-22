@@ -43,6 +43,16 @@
     ['long', '长款', 'long/maxi, hemline at the ankle']
   ];
   const lengthOf = key => LENGTHS.find(x => x[0] === key) || null;
+  const TOP_LENGTHS = [
+    ['crop', '短款/露脐 Crop Top', 'cropped/crop-top, hemline at the upper abdomen above the navel, exposing part of the midriff'],
+    ['navel', '肚脐长度 Navel', 'navel-length, hemline right at or just above the navel'],
+    ['waist', '腰部长度 Waist', 'waist-length, hemline at the natural waistline'],
+    ['highhip', '高臀长度 High Hip', 'high-hip length, hemline just past the waistline over the top of the hip bones'],
+    ['hip', '臀部长度 Hip', 'hip-length/longline, hemline at the widest part of the hips, covering part of the seat']
+  ];
+  const topLengthOf = key => TOP_LENGTHS.find(x => x[0] === key) || null;
+  const lengthsFor = slot => slot === 'dress' ? LENGTHS : slot === 'top' ? TOP_LENGTHS : null;
+  const lenOf = (slot, key) => slot === 'top' ? topLengthOf(key) : lengthOf(key);
   const ASPECTS = [
     ['2:3', '2:3 竖图（推荐全身）'], ['3:4', '3:4 竖图'], ['1:1', '1:1 方图'],
     ['4:3', '4:3 横图'], ['16:9', '16:9 横图'], ['auto', '自动']
@@ -404,8 +414,12 @@
     const keepBg = !!o.keepBg && photo;
     const extra = String(o.extra || '').trim();
     const hasSlot = slot => garments.some(g => g.slot === slot);
-    const withLength = garments.filter(g => lengthOf(g.length));
-    const unknownDresses = garments.filter(g => g.slot === 'dress' && !lengthOf(g.length));
+    const withLength = garments.filter(g => lenOf(g.slot, g.length));
+    const unknownLength = garments.filter(g => (g.slot === 'dress' || g.slot === 'top') && !lenOf(g.slot, g.length));
+    const unknownSlots = [...new Set(unknownLength.map(g => g.slot))];
+    const unknownLabel = unknownSlots.length > 1
+      ? (lang === 'en' ? 'Dress and top' : '连衣裙和上衣')
+      : unknownSlots[0] === 'top' ? (lang === 'en' ? 'Top' : '上衣') : (lang === 'en' ? 'Dress' : '连衣裙');
     const noShoes = !hasSlot('shoes'), noSocks = !hasSlot('socks');
     const P = 1, G = garments.length, S = poses.length;
     const rP = refRange(1, 1, lang === 'en');
@@ -423,10 +437,10 @@
         ? 'Subject: an adult fashion model matching the face and identity of the person in image 1. Preserve their facial features, hairstyle, skin tone and adult appearance; generate a natural full-body fashion model.'
         : 'Subject: an adult fashion model with the pose and body type shown by the mannequin in image 1. Always adult proportions.');
       if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every selected garment faithfully — cut, length, color, fabric, pattern and layering' +
-        (garments.length ? ': ' + garments.map(g => { const l = lengthOf(g.length); return `${SLOT_EN[g.slot] || g.slot}: ${g.name}${l ? ' (' + l[2] + ')' : ''}`; }).join('; ') : '') +
+        (garments.length ? ': ' + garments.map(g => { const l = lenOf(g.slot, g.length); return `${SLOT_EN[g.slot] || g.slot}: ${g.name}${l ? ' (' + l[2] + ')' : ''}`; }).join('; ') : '') +
         '. Replace the original clothing entirely. Only use the selected garment categories; do not invent extra layers or accessories. Never draw the mannequin or a blank body.');
-      if (withLength.length) L.push('Garment length: ' + withLength.map(g => `${SLOT_EN[g.slot] || g.slot} ${g.name} — ${lengthOf(g.length)[2]}`).join('; ') + '. Preserve the exact hemline and length of each garment; do not lengthen or shorten it. In particular, never turn a short dress into a midi or long dress.');
-      if (unknownDresses.length) L.push('Dress length: preserve the exact hemline and length shown in the dress reference image; do not lengthen or shorten it.');
+      if (withLength.length) L.push('Garment length: ' + withLength.map(g => `${SLOT_EN[g.slot] || g.slot} ${g.name} — ${lenOf(g.slot, g.length)[2]}`).join('; ') + '. Preserve the exact hemline and length of each garment; do not lengthen or shorten it. In particular, never turn a cropped top into a waist, high-hip or hip-length top, and never turn a short dress into a midi or long dress.');
+      if (unknownLength.length) L.push(unknownLabel + ' length: preserve the exact hemline and length shown in the reference image; do not lengthen or shorten it.');
       if (noShoes || noSocks) {
         let f = [];
         if (noShoes && noSocks) f.push('Footwear: the subject is barefoot and wears no socks, stockings or shoes. Do not add sneakers, boots, sandals, slippers or any footwear.');
@@ -452,10 +466,10 @@
         ? '人物：一位成年时装模特，面部与身份特征参考第 1 张人像。保留其五官、发型、肤色与成年人特征，生成自然的全身模特。'
         : '人物：一位成年时装模特，姿势与体型参考第 1 张白模。始终为成年人比例。');
       if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、长度、颜色、面料、图案与叠穿' +
-        (garments.length ? '：' + garments.map(g => { const l = lengthOf(g.length); return `${g.slotName || g.slot} ${g.name}${l ? '（' + l[1] + '）' : ''}`; }).join('；') : '') +
+        (garments.length ? '：' + garments.map(g => { const l = lenOf(g.slot, g.length); return `${g.slotName || g.slot} ${g.name}${l ? '（' + l[1] + '）' : ''}`; }).join('；') : '') +
         '。完全替换原有衣物，只使用所选服装类别，不要自行增加额外层次或配饰，不要画出人台或空白身体。');
-      if (withLength.length) L.push('服装长度：' + withLength.map(g => `${g.slotName || g.slot} ${g.name}——${lengthOf(g.length)[1]}`).join('；') + '。严格保持每件单品的下摆和长度，不要加长或缩短；尤其不要把短款连衣裙变成长裙。');
-      if (unknownDresses.length) L.push('连衣裙长度：以下摆参考图中的实际长度为准，不要加长或缩短。');
+      if (withLength.length) L.push('服装长度：' + withLength.map(g => `${g.slotName || g.slot} ${g.name}——${lenOf(g.slot, g.length)[1]}`).join('；') + '。严格保持每件单品的下摆和长度，不要加长或缩短；尤其不要把短款上衣变成腰部、高臀或臀部长度，也不要把短款连衣裙变成长裙。');
+      if (unknownLength.length) L.push(unknownLabel + '长度：以下摆参考图中的实际长度为准，不要加长或缩短。');
       if (noShoes || noSocks) {
         let f = [];
         if (noShoes && noSocks) f.push('鞋袜：人物赤脚，不穿袜子、长袜或鞋子。不要生成运动鞋、靴子、凉鞋、拖鞋或任何鞋类。');
@@ -476,7 +490,7 @@
   }
 
   window.PoseLib = {
-    PROV, STYLES, ASPECTS, DEFAULT_API, SLOT_EN, LENGTHS, lengthOf,
+    PROV, STYLES, ASPECTS, DEFAULT_API, SLOT_EN, LENGTHS, TOP_LENGTHS, lengthOf, topLengthOf, lengthsFor, lenOf,
     load, all, get, angle, desc, setCustom,
     compose, neutralize, genOnce, testConnection, nice,
     toJpeg, blobToDataURL, modelOf, proto, root, normBase

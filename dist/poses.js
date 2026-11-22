@@ -59,6 +59,8 @@
     const r = await fetch('poses/poses.json');
     if (!r.ok) throw Error('姿势库读取失败（' + r.status + '）');
     meta = await r.json();
+    const featured = meta.poses.findIndex(p => p.id === 'full_single_P017');
+    if (featured > 0) meta.poses.unshift(meta.poses.splice(featured, 1)[0]);
     meta.poses.forEach(p => poseMap.set(p.id, p));
     return meta;
   }

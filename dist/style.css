@@ -32,14 +32,14 @@ dialog{overflow:auto}
 .pose-search{width:100%}
 .pose-lines{margin:0}
 .pose-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:2px}
-.pose-card{position:relative;border:1px solid #e0dbd5;border-radius:12px;background:#fff;padding:6px;cursor:pointer;display:grid;gap:4px;align-content:start}
+.pose-card{position:relative;border:1px solid #e0dbd5;border-radius:12px;background:#fff;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;height:100%}
 .pose-card:hover{border-color:#a36a78}
 .pose-card:focus-visible{outline:3px solid #a85d70;outline-offset:2px}
 .pose-card.selected{border:1px solid #a36a78;box-shadow:0 0 0 2px #a36a78}
 .pose-thumb{width:100%;aspect-ratio:3/4;object-fit:contain;background:#f6f3ef;border-radius:8px}
 .pose-card b{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pose-card small{font-size:11px;color:#756f69}
-.pose-angle{font-size:12px;padding:3px 4px;width:100%}
+.pose-angle{font-size:12px;padding:3px 4px;width:100%;margin-top:auto}
 .opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 0}
 .opt label{margin-top:0}
 .opt select{width:100%}
@@ -129,3 +129,7 @@ main{flex:1;min-height:0;width:100%;margin:0 auto;padding:18px 32px 24px;display
  .closet{min-height:0;overflow:hidden;padding:0 14px 12px}
  .slot-hair{top:14%}.slot-portrait{top:12%}.slot-outer{top:28%}.slot-top{top:38%}.slot-dress{top:50%}.slot-bottom{top:62%}.slot-socks{top:76%}.slot-shoes{top:87%}
 }
+.item-menu{position:fixed;z-index:50;min-width:150px;max-width:240px;background:#fff;border:1px solid #dcd6d2;border-radius:10px;box-shadow:0 8px 24px #0002;padding:5px}
+.item-menu-title{padding:6px 10px;font-size:12px;color:#756f69;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-menu button{display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:8px 10px;color:#8b394f;font-size:14px;background:transparent}
+.item-menu button:hover{background:#fbf1f2}

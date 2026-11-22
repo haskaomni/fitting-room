@@ -21,7 +21,7 @@ const KEY_STORE='fitting-room-api-key';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
 let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日常',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
-let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',lastRenderedTab=null;
+let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',lastRenderedTab=null,pendingDelete=null;
 let tryQueue=[],tryRunning=false;
 const seedPortraits=window.PORTRAIT_ITEMS||[];
 const uid=()=>{
@@ -205,10 +205,36 @@ async function zoomItem(it){
   throw e;
  }
 }
+function hideItemMenu(){
+ const m=$('#item-menu');if(m)m.hidden=true;pendingDelete=null;
+}
+function showItemMenu(x,y,it){
+ pendingDelete=it;
+ const m=$('#item-menu'),title=$('#item-menu-title');
+ title.textContent=it.name;
+ m.hidden=false;m.style.left='0px';m.style.top='0px';
+ const r=m.getBoundingClientRect();
+ m.style.left=Math.min(x,innerWidth-r.width-8)+'px';
+ m.style.top=Math.min(y,innerHeight-r.height-8)+'px';
+}
+async function deleteItem(id){
+ const it=state.items.find(x=>x.id===id);
+ if(!it)return;
+ await change(s=>{
+  s.items=s.items.filter(x=>x.id!==id);
+  let changed=false;
+  Object.keys(s.map).forEach(k=>{if(s.map[k]===id){delete s.map[k];changed=true}});
+  if(changed)s.name='自由搭配';
+  (s.looks||[]).forEach(l=>{Object.keys(l.map||{}).forEach(k=>{if(l.map[k]===id)delete l.map[k]})});
+  (s.history||[]).forEach(h=>{Object.keys(h.map||{}).forEach(k=>{if(h.map[k]===id)delete h.map[k]})});
+ });
+ toast('已删除「'+it.name+'」');
+}
 function slotButton(k,item){
  const active=tab==='items'&&slot===k;
  const b=button('',e=>{
   if(e&&e.button!==0)return;
+  if(active&&item)return clearSlot(k).then(()=>toast('已清空'+slotNames[k]+'槽位'));
   slot=k;
   tab='items';
   render();
@@ -223,7 +249,7 @@ function slotButton(k,item){
   clearSlot(k).then(()=>toast('已清空'+slotNames[k]+'槽位')).catch(err=>toast(err.message));
  });
  b.setAttribute('aria-pressed',String(active));
- b.setAttribute('aria-label','选择'+slotNames[k]+'，当前'+(item?.name||'无'));
+ b.setAttribute('aria-label',active&&item?'清空'+slotNames[k]+'槽位，当前'+item.name:'选择'+slotNames[k]+'，当前'+(item?.name||'无'));
  const thumb=el('span',item?'':'—','slot-thumb'+(item?'':' placeholder')),label=el('span',undefined,'slot-copy');
  label.append(el('small',slotNames[k]));
  b.append(thumb,label);
@@ -252,6 +278,7 @@ async function render(){
   }
   const z=button('',()=>zoomItem(i),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='放大浏览';z.setAttribute('aria-label','放大浏览 '+i.name);
   box.append(b,z);cell.append(box);
+  cell.addEventListener('contextmenu',e=>{if(i.origin==='预设'){e.preventDefault();toast('预设单品不可删除');return}e.preventDefault();showItemMenu(e.clientX,e.clientY,i)});
   if(i.status==='error')cell.append(button('重试预处理',()=>preprocessItem(i.id),'retry-btn'));
   grid.append(cell);
   itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message));
@@ -465,6 +492,11 @@ function openHistoryGallery(id){
  historyGallery.openGallery(index);
 }
 $('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#save-look').onclick=saveLook;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+$('#delete-item').onclick=()=>{const it=pendingDelete;hideItemMenu();if(it)deleteItem(it.id).catch(e=>toast(e.message))};
+document.addEventListener('click',e=>{if(!e.target.closest?.('#item-menu'))hideItemMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideItemMenu()});
+document.addEventListener('scroll',hideItemMenu,true);
+window.addEventListener('blur',hideItemMenu);
 document.addEventListener('click',e=>{const b=e.target.closest?.('[data-load-history]');if(!b)return;const h=state.history.find(x=>x.id===b.dataset.loadHistory);if(h)loadHistoryLook(h)});
 let lgWheelLock=0;
 document.addEventListener('wheel',e=>{const outer=document.querySelector('.lg-outer');if(!outer||!outer.contains(e.target))return;if(e.target.closest?.('.lg-sub-html'))return;if(Date.now()-lgWheelLock<120)return;lgWheelLock=Date.now();e.preventDefault();const btn=document.querySelector(e.deltaY<0?'.lg-zoom-in':'.lg-zoom-out');if(btn)btn.click()},{passive:false});
@@ -473,7 +505,7 @@ document.addEventListener('wheel',e=>{const outer=document.querySelector('.lg-ou
  try{
   db=await openDb();
   const saved=await read();
-  if(saved)state={...state,...saved,map:{...state.map,...(saved.map||{})},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
+  if(saved)state={...state,...saved,map:saved.map&&typeof saved.map==='object'?{...saved.map}:{...defaultMap},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
   if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
   state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}});

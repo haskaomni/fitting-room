@@ -113,8 +113,9 @@ html.lg-on,html.lg-on body{overflow:hidden!important}
 html,body{height:100%}
 body{display:flex;flex-direction:column;overflow:hidden}
 header{flex:none}
-main{flex:1;min-height:0;margin:0 auto;padding:18px 32px 24px;display:flex;overflow:hidden}
-.workspace{flex:1;min-height:0;height:100%;align-items:stretch}
+main{flex:1;min-height:0;width:100%;margin:0 auto;padding:18px 32px 24px;display:flex;overflow:hidden}
+.workspace{flex:1;min-height:0;min-width:0;width:100%;height:100%;align-items:stretch}
+.studio,.closet{min-width:0}
 .studio,.closet{min-height:0;display:flex;flex-direction:column}
 .studio{overflow-y:auto}
 .closet{min-height:0;overflow:hidden}

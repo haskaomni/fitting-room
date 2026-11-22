@@ -351,7 +351,7 @@ function addForm(initial){
  const save=submit(body,'保存并预处理',async()=>{
   const n=name.value.trim();if(!photo||!n)throw Error('请添加图片并填写单品名称。');
   if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再进行单品 AI 预处理。');
-  const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的单品',kind:uploadKind[target],status:'processing',createdAt:Date.now()};
+  const it={id:uid(),slot:target,name:n,photo,original:photo,origin:'我的',kind:uploadKind[target],status:'processing',createdAt:Date.now()};
   await change(s=>{s.items.push(it)});
   finish('已加入衣橱，正在后台预处理');
   preprocessItem(it.id);
@@ -515,7 +515,7 @@ window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.stat
   if(saved)state={...state,...saved,map:saved.map&&typeof saved.map==='object'?{...saved.map}:{...defaultMap},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
   if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
-  state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}});
+  state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}if(x.origin==='我的单品')x.origin='我的'});
   state.history.forEach(h=>{if(h.status==='queued'||h.status==='running'){h.status='error';h.error='上次生成未完成，请重试'}});
   Object.keys(state.map).forEach(k=>{const it=state.items.find(x=>x.id===state.map[k]);if(it&&it.status&&it.status!=='ready')delete state.map[k]});
   delete state.model;delete state.extra;

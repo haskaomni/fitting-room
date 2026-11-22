@@ -24,7 +24,18 @@ let state={items:[],looks:[],history:[],map:{...defaultMap},name:'白衬衫日�
 let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',poseScroll=0;
 let tryQueue=[],tryRunning=false;
 const seedPortraits=window.PORTRAIT_ITEMS||[];
-const uid=()=>crypto.randomUUID(), allItems=()=>[...seedItems,...seedPortraits,...state.items], itemRank=i=>i.origin==='预设'?0:(i.createdAt||1), byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
+const uid=()=>{
+ try{
+  if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID();
+  if(typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function'){
+   const b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+   const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+   return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+  }
+ }catch(e){}
+ return 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+};
+const allItems=()=>[...seedItems,...seedPortraits,...state.items], itemRank=i=>i.origin==='预设'?0:(i.createdAt||1), byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
 function chooseItem(s,item){
  if(item.status&&item.status!=='ready')return;
  if(s.map[item.slot]===item.id)return;
@@ -215,7 +226,7 @@ function slotButton(k,item){
  b.setAttribute('aria-pressed',String(active));
  b.setAttribute('aria-label','选择'+slotNames[k]+'，当前'+(item?.name||'无'));
  const thumb=el('span',item?'':'—','slot-thumb'+(item?'':' placeholder')),label=el('span',undefined,'slot-copy');
- label.append(el('small',slotNames[k]),el('strong',item?.name||'无'));
+ label.append(el('small',slotNames[k]));
  b.append(thumb,label);
  if(item)itemData(item).then(src=>thumb.append(pic(src,''))).catch(e=>toast(e.message));
  return b;

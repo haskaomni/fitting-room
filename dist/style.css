@@ -136,3 +136,4 @@ main{flex:1;min-height:0;width:100%;margin:0 auto;padding:18px 32px 24px;display
 .item-menu button:hover{background:#f7f4f1}
 .item-menu button.danger:hover{background:#fbf1f2}
 .history-cell .card b,.history-cell .card small{padding-right:8px}
+.history-cell .card img{object-fit:contain}

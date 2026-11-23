@@ -408,7 +408,6 @@
     const lang = o.lang === 'zh' ? 'zh' : 'en';
     const poses = (o.poses || []).filter(p => get(p.id));
     const garments = (o.garments || []).filter(Boolean);
-    const hair = o.hair && o.hair.name ? o.hair : null;
     const photo = o.person === 'photo';
     const portrait = o.person === 'portrait';
     const style = STYLES.find(s => s[0] === o.style) || STYLES[0];
@@ -422,24 +421,21 @@
       ? (lang === 'en' ? 'Dress and top' : '连衣裙和上衣')
       : unknownSlots[0] === 'top' ? (lang === 'en' ? 'Top' : '上衣') : (lang === 'en' ? 'Dress' : '连衣裙');
     const noShoes = !hasSlot('shoes'), noSocks = !hasSlot('socks');
-    const P = 1, H = hair ? 1 : 0, G = garments.length, S = poses.length;
-    const garmentStart = 2 + H;
+    const P = 1, G = garments.length, S = poses.length;
     const rP = refRange(1, 1, lang === 'en');
-    const rG = refRange(garmentStart, G, lang === 'en');
-    const rS = refRange(garmentStart + G, S, lang === 'en');
+    const rG = refRange(2, G, lang === 'en');
+    const rS = refRange(2 + G, S, lang === 'en');
     const L = [];
 
     if (lang === 'en') {
       L.push('Fashion ' + (photo ? 'virtual try-on' : 'image generation') + ' using reference images. ' + (rP.charAt(0).toUpperCase() + rP.slice(1)) + ' shows ' + (photo ? 'the person (same individual)' : portrait ? 'a portrait/face reference for the model' : 'a display mannequin used only for pose and body type') +
-        (H ? '; image 2 shows the selected hairstyle reference' : '') +
         (G ? '; ' + rG + ' show' + (G > 1 ? '' : 's') + ' the selected garment pieces' : '') +
         (S ? '; ' + rS + ' ' + (S > 1 ? 'are pose sketches' : 'is a pose sketch') : '') + '.');
       L.push(photo
-        ? 'Subject: the person from image 1. Preserve their face, identity, skin tone and body proportions exactly; they must stay recognisably the same adult.' + (hair ? ' Hairstyle follows the hair reference.' : ' Preserve their hairstyle.')
+        ? 'Subject: the person from image 1. Preserve their face, identity, hairstyle, skin tone and body proportions exactly; they must stay recognisably the same adult.'
         : portrait
-        ? 'Subject: an adult fashion model matching the face and identity of the person in image 1. Preserve their facial features, skin tone and adult appearance; generate a natural full-body fashion model.' + (hair ? ' Hairstyle follows the hair reference.' : ' Preserve their hairstyle.')
+        ? 'Subject: an adult fashion model matching the face and identity of the person in image 1. Preserve their facial features, hairstyle, skin tone and adult appearance; generate a natural full-body fashion model.'
         : 'Subject: an adult fashion model with the pose and body type shown by the mannequin in image 1. Always adult proportions.');
-      if (hair) L.push('Hairstyle: reproduce the hairstyle from image 2' + (hair.name ? ' (' + hair.name + ')' : '') + ', including color, length, texture and styling. Replace the original hairstyle entirely; do not keep the source hairstyle.');
       if (G) L.push('Outfit: dress the subject in the complete outfit from ' + rG + ', reproducing every selected garment faithfully — cut, length, color, fabric, pattern and layering' +
         (garments.length ? ': ' + garments.map(g => { const l = lenOf(g.slot, g.length); return `${SLOT_EN[g.slot] || g.slot}: ${g.name}${l ? ' (' + l[2] + ')' : ''}`; }).join('; ') : '') +
         '. Replace the original clothing entirely. Only use the selected garment categories; do not invent extra layers or accessories. Never draw the mannequin or a blank body.');
@@ -462,15 +458,13 @@
       if (extra) L.push('Additional: ' + extra);
     } else {
       L.push('时尚虚拟试穿，使用参考图。' + rP + (photo ? '是人物照片（同一人）' : portrait ? '是人像/面部参考' : '是陈列白模，仅用于提供姿势与体型') +
-        (H ? '；第 2 张是所选发型的参考图' : '') +
         (G ? '；' + rG + '是所选服装单品的参考图' : '') +
         (S ? '；' + rS + '是姿势线稿' : '') + '。');
       L.push(photo
-        ? '人物：照片中的人。严格保留其面部、身份特征、肤色与身材比例，必须一眼认出是同一位成年人。' + (hair ? '发型以发型参考图为准。' : '保留原发型。')
+        ? '人物：照片中的人。严格保留其面部、身份特征、发型、肤色与身材比例，必须一眼认出是同一位成年人。'
         : portrait
-        ? '人物：一位成年时装模特，面部与身份特征参考第 1 张人像。保留其五官、肤色与成年人特征，生成自然的全身模特。' + (hair ? '发型以发型参考图为准。' : '保留原发型。')
+        ? '人物：一位成年时装模特，面部与身份特征参考第 1 张人像。保留其五官、发型、肤色与成年人特征，生成自然的全身模特。'
         : '人物：一位成年时装模特，姿势与体型参考第 1 张白模。始终为成年人比例。');
-      if (hair) L.push('发型：还原第 2 张发型参考图中的发型' + (hair.name ? '（' + hair.name + '）' : '') + '，包括发色、长度、质感与造型。完全替换原发型，不要保留原图发型。');
       if (G) L.push('服装：为人物换上' + rG + '中的整套服装，准确还原版型、长度、颜色、面料、图案与叠穿' +
         (garments.length ? '：' + garments.map(g => { const l = lenOf(g.slot, g.length); return `${g.slotName || g.slot} ${g.name}${l ? '（' + l[1] + '）' : ''}`; }).join('；') : '') +
         '。完全替换原有衣物，只使用所选服装类别，不要自行增加额外层次或配饰，不要画出人台或空白身体。');

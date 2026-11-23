@@ -22,15 +22,13 @@ const seedItems=[
 ].map(([id,name,slot,kind,length])=>({id,name,slot,kind,length,photo:'catalog/'+id+'.webp',origin:'预设'}));
 const defaultMap={top:'iv',bottom:'sk',shoes:'wh'};
 const DEFAULT_POSE={id:'full_single_P017',ai:0};
-const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',neutral:false};
+const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',neutral:true};
 const defaultApi={...PoseLib.DEFAULT_API};
 const KEY_STORE='fitting-room-api-key';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
 let state={items:[],myPoses:[],history:[],map:{...defaultMap},recent:{},name:'白衬衫日常',extra:'',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
-let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',lastRenderedTab=null,stageToken=0;
-let itemQuery='',itemOrigin='all',itemSort='new',itemManage=false;
-const itemChecked=new Set();
+let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',lastRenderedTab=null;
 let tryQueue=[],tryRunning=false;
 const seedPortraits=window.PORTRAIT_ITEMS||[];
 const uid=()=>{
@@ -45,43 +43,13 @@ const uid=()=>{
  return 'id-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 };
 const allItems=()=>[...seedItems,...seedPortraits,...state.items], itemRank=i=>i.origin==='预设'?0:(i.createdAt||1), byId=id=>allItems().find(i=>i.id===id), current=(map=state.map)=>Object.fromEntries(Object.entries(map).map(([k,id])=>[k,byId(id)]));
-function autoLookName(map){
- const items=Object.keys(slotNames).filter(k=>k!=='portrait'&&k!=='hair').map(k=>byId(map[k])).filter(Boolean);
- if(!items.length)return '自由搭配';
- const names=items.map(i=>i.name);
- return names.slice(0,3).join(' · ')+(names.length>3?' 等':'');
-}
-function rememberSlot(s,k){const id=s.map[k];if(id){s.recent=s.recent||{};s.recent[k]=id}return id}
-function conflictSlots(map,item){
- const out=[];
- if(item.slot==='dress'){if(map.top)out.push('top');if(map.bottom)out.push('bottom')}
- else if(item.slot==='top'||item.slot==='bottom'){if(map.dress)out.push('dress')}
- return out;
-}
-function normalizeMap(map){
- const m={...(map||{})};
- if(m.dress){delete m.top;delete m.bottom}
- return m;
-}
-function selectedForPrompt(map=state.map){
- const all=Object.values(current(map)).filter(Boolean);
- return {all,portrait:all.find(i=>i.slot==='portrait')||null,hair:all.find(i=>i.slot==='hair')||null,garments:all.filter(i=>i.slot!=='portrait'&&i.slot!=='hair')};
-}
 function chooseItem(s,item){
  if(item.status&&item.status!=='ready')return;
  if(s.map[item.slot]===item.id)return;
- if(item.slot==='dress'){rememberSlot(s,'top');rememberSlot(s,'bottom');delete s.map.top;delete s.map.bottom}
- else if(item.slot==='top'||item.slot==='bottom'){rememberSlot(s,'dress');delete s.map.dress}
  s.map[item.slot]=item.id;
  s.recent=s.recent||{};
  s.recent[item.slot]=item.id;
- s.name=autoLookName(s.map);
-}
-function chooseItemWithToast(item){
- const cleared=conflictSlots(state.map,item);
- return change(s=>{chooseItem(s,item)}).then(()=>{
-  if(cleared.length)toast('已自动清空'+cleared.map(k=>slotNames[k]).join('、')+'，避免与'+slotNames[item.slot]+'冲突');
- });
+ s.name='自由搭配';
 }
 function clearSlot(k){
  return change(s=>{
@@ -90,7 +58,7 @@ function clearSlot(k){
   s.recent=s.recent||{};
   s.recent[k]=id;
   delete s.map[k];
-  s.name=autoLookName(s.map);
+  s.name='自由搭配';
  });
 }
 function clearSlots(){
@@ -299,7 +267,7 @@ async function zoomItem(it){
   const a=el('div',undefined,'actions');
   if(!it.status||it.status==='ready'){
    const selected=state.map[it.slot]===it.id;
-   a.append(button(selected?'取消选用':'选用此单品',async()=>{if(selected)await clearSlot(it.slot);else await chooseItemWithToast(it);finish(selected?'已取消选用':'已选用「'+it.name+'」')},'primary'));
+   a.append(button(selected?'取消选用':'选用此单品',async()=>{if(selected)await clearSlot(it.slot);else await change(s=>{chooseItem(s,it)});finish(selected?'已取消选用':'已选用「'+it.name+'」')},'primary'));
   }else if(it.status==='error'){
    a.append(el('p','预处理失败，请重试后再选用。','muted'),button('重试预处理',()=>{preprocessItem(it.id);finish('已重新开始预处理')},'primary'));
   }else{
@@ -372,30 +340,10 @@ async function deleteItem(id){
   let changed=false;
   Object.keys(s.map).forEach(k=>{if(s.map[k]===id){delete s.map[k];changed=true}});
   if(s.recent)Object.keys(s.recent).forEach(k=>{if(s.recent[k]===id)delete s.recent[k]});
-  if(changed)s.name=autoLookName(s.map);
+  if(changed)s.name='自由搭配';
   (s.history||[]).forEach(h=>{Object.keys(h.map||{}).forEach(k=>{if(h.map[k]===id)delete h.map[k]})});
  });
- itemChecked.delete(id);
  toast('已删除「'+it.name+'」');
-}
-function toggleItemCheck(id){
- if(itemChecked.has(id))itemChecked.delete(id);else itemChecked.add(id);
- render();
-}
-async function deleteCheckedItems(){
- const ids=[...itemChecked].filter(id=>state.items.some(i=>i.id===id));
- if(!ids.length)return toast('请先选择要删除的单品');
- if(!confirm('确定删除选中的 '+ids.length+' 件单品？'))return;
- await change(s=>{
-  s.items=s.items.filter(x=>!ids.includes(x.id));
-  let changed=false;
-  Object.keys(s.map).forEach(k=>{if(ids.includes(s.map[k])){delete s.map[k];changed=true}});
-  if(changed)s.name=autoLookName(s.map);
-  Object.keys(s.recent||{}).forEach(k=>{if(ids.includes(s.recent[k]))delete s.recent[k]});
-  (s.history||[]).forEach(h=>{Object.keys(h.map||{}).forEach(k=>{if(ids.includes(h.map[k]))delete h.map[k]})});
- });
- itemChecked.clear();itemManage=false;
- toast('已删除 '+ids.length+' 件单品');
 }
 async function deleteHistory(id){
  const h=state.history.find(x=>x.id===id);
@@ -416,15 +364,13 @@ function slotButton(k,item){
  const active=tab==='items'&&slot===k;
  const b=button('',e=>{
   if(e&&e.button!==0)return;
-  itemManage=false;itemChecked.clear();
   if(active&&item)return clearSlot(k).then(()=>toast('已清空'+slotNames[k]+'槽位'));
   if(!item){
    const recentId=state.recent?.[k],recentItem=recentId?byId(recentId):null;
    if(recentItem&&(!recentItem.status||recentItem.status==='ready')){
-    const cleared=conflictSlots(state.map,recentItem);
     slot=k;tab='items';
     return change(s=>{chooseItem(s,recentItem)}).then(()=>{
-     toast('已恢复'+slotNames[k]+'「'+recentItem.name+'」'+(cleared.length?'，并自动清空'+cleared.map(k=>slotNames[k]).join('、'):''));
+     toast('已恢复'+slotNames[k]+'「'+recentItem.name+'」');
      scrollPanelToItem(recentItem.id);
      if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'});
     });
@@ -455,13 +401,9 @@ function slotButton(k,item){
 function row(a,b,cls='panel-title'){const r=el('div',undefined,cls);r.append(a,b);return r}
 async function render(){
  hideTip();
- const items=current(),portrait=items.portrait,cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null,hasItems=Object.values(items).some(i=>i&&i.slot!=='portrait'&&i.slot!=='hair');
- const im=$('.mannequin'),token=++stageToken;
- im.classList.toggle('portrait',!!portrait);
- if(portrait){itemData(portrait).then(src=>{if(token===stageToken)im.src=src}).catch(e=>toast(e.message))}
- else im.src=pa?.src||'mannequin.webp';
- $('.model-caption').textContent=pn?(pa?pn.zh+' · '+pa.zh:pn.zh):'选择姿势';
- $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):'')+(portrait?'，当前人像'+portrait.name:''));
+ const items=current(),cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null,hasItems=Object.values(items).some(i=>i&&i.slot!=='portrait');
+ $('.mannequin').src=pa?.src||'mannequin.webp';
+ $('#model-picker').setAttribute('aria-label','选择姿势'+(pn?'，当前'+pn.zh+(pa?'，'+pa.zh:''):''));
  $('#look-name').textContent=state.name;
  $('#tryon').disabled=$('#clear-slots').disabled=!hasItems;
  $('#enqueue-try').disabled=!hasItems;
@@ -469,38 +411,16 @@ async function render(){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
  const p=$('#panel'),keepPoseScroll=tab==='pose'&&lastRenderedTab==='pose',panelScroll=keepPoseScroll?p.scrollTop:0;p.replaceChildren();const grid=el('div',undefined,'grid');
  if(tab==='items'){
- const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;itemChecked.clear();render()},'chip'+(slot===k?' active':'')));
- const tools=el('div',undefined,'item-tools');
- const q=input('search',itemQuery);q.id='item-search';q.placeholder='搜索单品名称';q.className='item-search';
- q.oninput=()=>{itemQuery=q.value;itemChecked.clear();render();const nq=$('#item-search');if(nq){nq.focus();nq.setSelectionRange(nq.value.length,nq.value.length)}};
- const origin=select([['all','全部来源'],['mine','我的单品'],['preset','预设单品']],itemOrigin);origin.className='item-filter';origin.onchange=()=>{itemOrigin=origin.value;itemChecked.clear();render()};
- const sort=select([['new','最新添加'],['old','最早添加'],['name','按名称']],itemSort);sort.className='item-sort';sort.onchange=()=>{itemSort=sort.value;render()};
- const manage=button(itemManage?'退出批量':'批量管理',()=>{itemManage=!itemManage;if(!itemManage)itemChecked.clear();render()},'item-manage'+(itemManage?' active':''));
- tools.append(q,origin,sort,manage);
- p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),tools);
- let list=allItems().filter(i=>i.slot===slot);
- if(itemOrigin==='mine')list=list.filter(i=>i.origin!=='预设');else if(itemOrigin==='preset')list=list.filter(i=>i.origin==='预设');
- const query=itemQuery.trim().toLowerCase();
- if(query)list=list.filter(i=>[i.name,i.origin].join(' ').toLowerCase().includes(query));
- list.sort(itemSort==='name'?(a,b)=>a.name.localeCompare(b.name,'zh'):itemSort==='old'?(a,b)=>itemRank(a)-itemRank(b):(a,b)=>itemRank(b)-itemRank(a));
- if(itemManage){
-  const mine=list.filter(i=>i.origin!=='预设'),allOn=mine.length&&mine.every(i=>itemChecked.has(i.id));
-  const bar=el('div',undefined,'item-manage-bar');
-  bar.append(button(allOn?'取消全选':'全选我的',()=>{mine.forEach(i=>{if(allOn)itemChecked.delete(i.id);else itemChecked.add(i.id)});render()}),button('删除选中 ('+itemChecked.size+')',()=>deleteCheckedItems(),'danger'),el('span','仅可删除我的单品','muted'));
-  p.append(bar);
- }
- p.append(grid);
- for(const i of list){
-  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lenOf(i.slot,i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(itemManage&&i.origin!=='预设'){toggleItemCheck(i.id);return}if(state.map[i.slot]===i.id)return clearSlot(i.slot);return chooseItemWithToast(i)});
+ const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
+ for(const i of allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a))){
+  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lenOf(i.slot,i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
   cell.dataset.itemId=i.id;
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
    if(i.status!=='error')b.append(el('span','AI 预处理中…','item-status'));
   }
   const z=button('',()=>zoomItem(i),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='放大浏览';z.setAttribute('aria-label','放大浏览 '+i.name);
-  box.append(b,z);
-  if(itemManage&&i.origin!=='预设'){const cb=el('input');cb.type='checkbox';cb.className='item-check';cb.checked=itemChecked.has(i.id);cb.setAttribute('aria-label','选择 '+i.name);cb.onclick=e=>{e.stopPropagation();toggleItemCheck(i.id)};box.append(cb)}
-  cell.append(box);
+  box.append(b,z);cell.append(box);
   cell.addEventListener('contextmenu',e=>{if(i.origin==='预设'){e.preventDefault();toast('预设单品不可编辑');return}e.preventDefault();showItemMenu(e.clientX,e.clientY,i)});
   if(i.status==='error')box.append(button('重试预处理',()=>preprocessItem(i.id),'retry-btn'));
   grid.append(cell);
@@ -676,29 +596,6 @@ document.addEventListener('paste',e=>{
  if(tab==='items'){e.preventDefault();addForm(blob)}
  else if(tab==='pose'){e.preventDefault();addPoseForm(blob)}
 });
-function exportBackup(){
- const {apiKey,...wardrobe}=state;
- const data={version:1,exportedAt:Date.now(),wardrobe};
- const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
- const url=URL.createObjectURL(blob),a=document.createElement('a');
- a.href=url;a.download='wardrobe-backup-'+new Date().toISOString().slice(0,10)+'.json';
- document.body.append(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
- toast('衣橱备份已导出');
-}
-async function importBackup(file){
- if(!file)return;
- try{
-  const data=JSON.parse(await file.text());
-  const w=data&&data.wardrobe?data.wardrobe:data;
-  if(!w||typeof w!=='object'||!Array.isArray(w.items)||!Array.isArray(w.history))throw Error('备份文件格式不正确。');
-  if(!confirm('导入会覆盖当前衣橱，确定继续？'))return;
-  const next={items:w.items,myPoses:Array.isArray(w.myPoses)?w.myPoses:[],history:w.history,map:w.map&&typeof w.map==='object'?w.map:{...defaultMap},recent:w.recent&&typeof w.recent==='object'?w.recent:{},name:typeof w.name==='string'?w.name:'自由搭配',extra:typeof w.extra==='string'?w.extra:'',poses:Array.isArray(w.poses)&&w.poses.length?w.poses:[{...DEFAULT_POSE}],style:w.style||'keep',promptLang:w.promptLang==='zh'?'zh':'en',aspect:w.aspect||'2:3',neutral:!!w.neutral,api:{...defaultApi,...(w.api||{})}};
-  await change(s=>{Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,next)});
-  toast('备份已导入，正在刷新');
-  setTimeout(()=>location.reload(),400);
- }catch(e){toast('导入失败：'+e.message)}
-}
 function settings(){
  const body=modal('生成设置');
  body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));
@@ -721,11 +618,6 @@ function settings(){
  row.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
  row.append(button('清除密钥',async()=>{k.value='';setStoredKey('');await change(s=>{delete s.apiKey});key='';msg.className='notice good';msg.textContent='已清除密钥'}));
  body.append(row);
- const backup=el('div',undefined,'backup-box');
- backup.append(el('b','衣橱备份'),el('p','导出包含单品图片、自定义姿势、试穿记录和当前搭配；不包含 API Key。','muted'));
- const backupRow=el('div',undefined,'actions');backupRow.append(button('导出备份',()=>exportBackup()));backup.append(backupRow);
- const imp=input('file');imp.accept='application/json,.json';imp.onchange=()=>{const f=imp.files[0];imp.value='';if(f)importBackup(f)};
- field(backup,'导入备份',imp);body.append(backup);
  submit(body,'应用设置',async()=>{
   const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
   if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');
@@ -748,31 +640,30 @@ async function aiGenerate(sources,prompt,opts={}){
  return {data:await PoseLib.blobToDataURL(r.blob),warn:r.warn};
 }
 function currentTryConfig(){
- const {all,portrait,hair,garments}=selectedForPrompt();
+ const all=Object.values(current()).filter(Boolean),portrait=all.find(i=>i.slot==='portrait'),garments=all.filter(i=>i.slot!=='portrait');
  const style=state.style&&state.style!=='keep'?state.style:'studio';
- const raw=PoseLib.compose({poses:state.poses,garments:garments.map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length})),hair:hair?{name:hair.name,slotName:slotNames.hair}:null,person:portrait?'portrait':'mannequin',style,keepBg:false,lang:state.promptLang,extra:state.extra||''});
- return {all,portrait,hair,garments,style,prompt:state.neutral!==false?PoseLib.neutralize(raw,state.promptLang):raw};
+ const raw=PoseLib.compose({poses:state.poses,garments:garments.map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length})),person:portrait?'portrait':'mannequin',style,keepBg:false,lang:state.promptLang,extra:state.extra||''});
+ return {all,portrait,garments,style,prompt:state.neutral!==false?PoseLib.neutralize(raw,state.promptLang):raw};
 }
 async function enqueueCurrentTry(){
  if(!(key||state.apiKey||getStoredKey())){toast('请先在「生成设置」填写 API Key。');return}
- const {all,portrait,hair,garments,style,prompt}=currentTryConfig();
+ const {all,portrait,garments,style,prompt}=currentTryConfig();
  if(!garments.length){toast('请先选择至少一件服装单品');return}
  pulseButton($('#enqueue-try'));
  const imgs=await Promise.all(garments.map(itemData));
- const hairImg=hair?await itemData(hair):null;
  const source=portrait?await itemData(portrait):'mannequin.webp';
  const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
- await enqueueTry({name:state.name,map:{...state.map},poses:state.poses.map(p=>({...p})),style,aspect:state.aspect,prompt,extra:state.extra||'',sources:[source,...(hairImg?[hairImg]:[]),...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
+ await enqueueTry({name:state.name,map:{...state.map},poses:state.poses.map(p=>({...p})),style,aspect:state.aspect,prompt,extra:state.extra||'',sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:state.promptLang,neutral:state.neutral});
 }
 function tryForm(){
- if(!Object.values(current()).some(i=>i&&i.slot!=='portrait'&&i.slot!=='hair')){toast('请先选择至少一件服装单品');return}
- const body=modal('试穿这套搭配'),map={...state.map},name=state.name,portrait=byId(map.portrait),hair=byId(map.hair);
+ if(!Object.values(current()).some(i=>i&&i.slot!=='portrait')){toast('请先选择至少一件服装单品');return}
+ const body=modal('试穿这套搭配'),map={...state.map},name=state.name,portrait=byId(map.portrait);
  const area=el('div');body.append(area);
  let promptText=null,styleSel=null,langSel=null,extra=null,aspectSel=null,neutral=null,promptDirty=false,currentPrompt='';
  function opt(label,node){const w=el('div',undefined,'opt');const l=el('label',label);node.id=uid();l.htmlFor=node.id;w.append(l,node);return w}
  function buildPrompt(){
-  const selected=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait'&&i.slot!=='hair').map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length}));
-  const raw=PoseLib.compose({poses:state.poses,garments:selected,hair:hair?{name:hair.name,slotName:slotNames.hair}:null,person:portrait?'portrait':'mannequin',style:styleSel.value,keepBg:false,lang:langSel.value,extra:extra.value});
+  const selected=Object.values(current(map)).filter(i=>i&&i.slot!=='portrait').map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length}));
+  const raw=PoseLib.compose({poses:state.poses,garments:selected,person:portrait?'portrait':'mannequin',style:styleSel.value,keepBg:false,lang:langSel.value,extra:extra.value});
   return {raw,final:neutral.checked?PoseLib.neutralize(raw,langSel.value):raw};
  }
  function refreshPrompt(force=false){
@@ -781,14 +672,13 @@ function tryForm(){
   if(force||!promptDirty)promptText.value=r.final;
  }
  const act=submit(body,'加入试穿队列',async()=>{
-  const all=Object.values(current(map)).filter(Boolean),garments=all.filter(i=>i.slot!=='portrait'&&i.slot!=='hair');
+  const all=Object.values(current(map)).filter(Boolean),garments=all.filter(i=>i.slot!=='portrait');
   const imgs=await Promise.all(garments.map(itemData));
-  const hairImg=hair?await itemData(hair):null;
   const source=portrait?await itemData(portrait):'mannequin.webp';
   const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);
   if(!promptDirty)refreshPrompt(true);
   const prompt=promptText.value.trim();if(!prompt)throw Error('请填写试穿提示词，或点击「重新生成提示词」。');
-  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,extra:extra.value.trim(),sources:[source,...(hairImg?[hairImg]:[]),...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:langSel.value,neutral:neutral.checked});
+  await enqueueTry({name,map,poses:state.poses.map(p=>({...p})),style:styleSel.value,aspect:aspectSel.value,prompt,extra:extra.value.trim(),sources:[source,...imgs,...poseImgs],source,items:all.map(i=>({id:i.id,name:i.name,slot:i.slot,length:i.length})),promptLang:langSel.value,neutral:neutral.checked});
   finish('已加入试穿队列，完成后会保存到试穿记录');
  });
  const cur=state.poses[0],pa=cur?PoseLib.angle(cur.id,cur.ai):null,pn=cur?PoseLib.get(cur.id):null;
@@ -800,9 +690,8 @@ function tryForm(){
  aspectSel=select(PoseLib.ASPECTS,state.aspect||'2:3');
  opts.append(opt('画面风格',styleSel),opt('画幅',aspectSel),opt('提示词语言',langSel));area.append(opts);
  const checks=el('div',undefined,'checks');
- const nLabel=el('label',undefined,'check-row');neutral=el('input');neutral.type='checkbox';neutral.checked=state.neutral===true;nLabel.append(neutral,el('span','减少误拦截（会弱化描述，可能改变风格）'));
- checks.append(nLabel,el('p','开启后会把「性感 / 紧身 / 露肩」等描述改写为中性电商用语，并添加 non-suggestive pose；只改提示词，不改参考图。想保留原始风格请关闭。','muted'));
- area.append(checks);
+ const nLabel=el('label',undefined,'check-row');neutral=el('input');neutral.type='checkbox';neutral.checked=state.neutral!==false;nLabel.append(neutral,el('span','减少误拦截（发送前改写为中性电商描述）'));
+ checks.append(nLabel);area.append(checks);
  extra=el('textarea');extra.value=state.extra||'';extra.placeholder='补充要求，例如：保留原来的发型和妆容；不要改变背景。';field(area,'补充要求（可选，随记录保存）',extra);
  promptText=el('textarea');promptText.className='prompt-box';promptText.rows=8;promptText.oninput=()=>{promptDirty=true};
  const promptActions=el('div',undefined,'actions');
@@ -828,7 +717,7 @@ async function historyInfoHtml(h){
  return `<h4>${escHtml(h.name)}</h4><p class="lg-meta">${escHtml(h.mode)} · ${escHtml(new Date(h.at).toLocaleString('zh-CN'))}</p><div class="lg-info-block"><b>当时的搭配</b><div class="lg-items">${rows.join('')||'<p>无</p>'}</div></div>${poses?`<div class="lg-info-block"><b>姿势参考</b>${poses}</div>`:''}${extra}${prompt}<button type="button" class="lg-load-look" data-load-history="${escHtml(h.id)}">加载穿搭</button>`;
 }
 async function loadHistoryLook(h){
- await change(s=>{s.map=normalizeMap(h.map);s.name=h.name;s.extra=h.extra||'';s.recent=s.recent||{};Object.entries(h.map||{}).forEach(([k,id])=>{if(id)s.recent[k]=id});const poses=(h.poses||[]).filter(p=>PoseLib.get(p.id));s.poses=poses.length?poses.map(p=>({...p})):[{...DEFAULT_POSE}];if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});
+ await change(s=>{s.map={...h.map};s.name=h.name;s.extra=h.extra||'';s.recent=s.recent||{};Object.entries(h.map||{}).forEach(([k,id])=>{if(id)s.recent[k]=id});const poses=(h.poses||[]).filter(p=>PoseLib.get(p.id));s.poses=poses.length?poses.map(p=>({...p})):[{...DEFAULT_POSE}];if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});
  if(historyGallery){try{historyGallery.closeGallery()}catch(e){historyGallery.destroy(true)}}
  tab='items';render();toast('已载入记录中的搭配');
 }
@@ -844,7 +733,7 @@ async function openHistoryGallery(id){
   dynamic:true,
   dynamicEl:items,
   speed:300,
-  download:true,
+  download:false,
   counter:false,
   share:false,
   fullscreen:false,
@@ -864,7 +753,7 @@ async function openHistoryGallery(id){
  });
  historyGallery.openGallery(index);
 }
-$('#model-picker').onclick=()=>{tab='pose';itemManage=false;itemChecked.clear();render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab!=='items'){itemManage=false;itemChecked.clear()}render()});
+$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 document.addEventListener('click',e=>{if(!e.target.closest?.('#item-menu'))hideItemMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideItemMenu()});
 document.addEventListener('scroll',hideItemMenu,true);
@@ -878,7 +767,7 @@ window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.stat
  try{
   db=await openDb();
   const saved=await read();
-  if(saved)state={...state,...saved,map:normalizeMap(saved.map&&typeof saved.map==='object'?saved.map:defaultMap),api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
+  if(saved)state={...state,...saved,map:saved.map&&typeof saved.map==='object'?{...saved.map}:{...defaultMap},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
   if(!Array.isArray(state.myPoses))state.myPoses=[];
   if(!state.recent||typeof state.recent!=='object')state.recent={};
   PoseLib.setCustom(state.myPoses);
@@ -886,7 +775,6 @@ window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.stat
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
   state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}if(x.origin==='我的单品')x.origin='我的'});
   state.myPoses.forEach(p=>{if(p.status==='processing'){p.status='error';p.error='上次生成未完成，请重试'}});
-  if(state.name==='自由搭配'&&Object.keys(state.map).length)state.name=autoLookName(state.map);
   state.history.forEach(h=>{if(h.status==='queued'||h.status==='running'){h.status='error';h.error='上次生成未完成，请重试'}});
   Object.keys(state.map).forEach(k=>{const it=state.items.find(x=>x.id===state.map[k]);if(it&&it.status&&it.status!=='ready')delete state.map[k]});
   delete state.model;delete state.looks;

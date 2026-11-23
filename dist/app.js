@@ -51,6 +51,19 @@ function chooseItem(s,item){
  s.recent[item.slot]=item.id;
  s.name='自由搭配';
 }
+function selectItemCard(item){
+ if(state.map[item.slot]===item.id)return clearSlot(item.slot);
+ return change(s=>{chooseItem(s,item)},true).then(()=>{
+  const hasItems=Object.values(current()).some(i=>i&&i.slot!=='portrait');
+  $('#look-name').textContent=state.name;
+  $('#tryon').disabled=$('#clear-slots').disabled=$('#enqueue-try').disabled=!hasItems;
+  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,current()[k])));
+  document.querySelectorAll('#panel [data-item-id]').forEach(cell=>{
+   const cardEl=cell.querySelector('.card');
+   if(cardEl)cardEl.classList.toggle('selected',state.map[item.slot]===cell.dataset.itemId);
+  });
+ });
+}
 function clearSlot(k){
  return change(s=>{
   const id=s.map[k];
@@ -68,7 +81,7 @@ function clearSlots(){
 function openDb(){return new Promise((res,rej)=>{const req=indexedDB.open('fitting-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').objectStore('studio').get('wardrobe');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 let writes=Promise.resolve();
-function change(fn){const task=writes.then(async()=>{const next=structuredClone(state);fn(next);await new Promise((res,rej)=>{const tx=db.transaction('studio','readwrite');tx.oncomplete=res;tx.onabort=()=>rej(Error('保存失败，请检查浏览器存储空间。'));tx.objectStore('studio').put(next,'wardrobe')});state=next;PoseLib.setCustom(state.myPoses||[]);render()});writes=task.catch(()=>{});return task}
+function change(fn,skipRender){const task=writes.then(async()=>{const next=structuredClone(state);fn(next);await new Promise((res,rej)=>{const tx=db.transaction('studio','readwrite');tx.oncomplete=res;tx.onabort=()=>rej(Error('保存失败，请检查浏览器存储空间。'));tx.objectStore('studio').put(next,'wardrobe')});state=next;PoseLib.setCustom(state.myPoses||[]);if(!skipRender)render()});writes=task.catch(()=>{});return task}
 let timer;function toast(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3200)}
 function pulseButton(btn){
  if(!btn)return;
@@ -409,11 +422,11 @@ async function render(){
  $('#enqueue-try').disabled=!hasItems;
  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
- const p=$('#panel'),keepPoseScroll=tab==='pose'&&lastRenderedTab==='pose',panelScroll=keepPoseScroll?p.scrollTop:0;p.replaceChildren();const grid=el('div',undefined,'grid');
+ const p=$('#panel'),keepScroll=lastRenderedTab===tab,panelScroll=keepScroll?p.scrollTop:0;p.replaceChildren();const grid=el('div',undefined,'grid');
  if(tab==='items'){
  const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
  for(const i of allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a))){
-  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lenOf(i.slot,i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
+  const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lenOf(i.slot,i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>selectItemCard(i));
   cell.dataset.itemId=i.id;
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
@@ -428,7 +441,7 @@ async function render(){
  }
  }else if(tab==='pose'){renderPoseTab(p)
  }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',failed=h.status==='error',sub=done?h.mode:(h.status==='running'?'生成中…':failed?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done)b.prepend(pic(h.result,h.name));else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(failed?' bad':'')))}box.append(b);if(failed){const reason=h.error||'未知原因';const badge=button('!',e=>{e.stopPropagation();toast('生成失败：'+reason)},'fail-badge');badge.title='生成失败：'+reason;badge.setAttribute('aria-label','生成失败：'+reason);badge.onmouseenter=()=>showTip(badge,'生成失败：'+reason);badge.onfocus=()=>showTip(badge,'生成失败：'+reason);badge.onmouseleave=hideTip;badge.onblur=hideTip;box.append(badge,button('重新加载',()=>loadHistoryLook(h),'retry-btn'));const del=button('',()=>deleteHistory(h.id),'delete-btn');del.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>';del.title='删除记录';del.setAttribute('aria-label','删除试穿记录 '+h.name);box.append(del)}cell.classList.add('history-cell');cell.append(box);cell.addEventListener('contextmenu',e=>{e.preventDefault();showHistoryMenu(e.clientX,e.clientY,h)});grid.append(cell)}}}
- if(tab==='pose')p.scrollTop=panelScroll;lastRenderedTab=tab;
+ if(keepScroll)p.scrollTop=panelScroll;else p.scrollTop=0;lastRenderedTab=tab;
 }
 function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
 function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}

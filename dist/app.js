@@ -308,14 +308,24 @@ function editItem(it){
   if(changed&&!autoChecked){reprocess.checked=true;autoChecked=true}
   if(!changed){reprocess.checked=false;autoChecked=false}
  };
- submit(body,'保存',async()=>{
+ async function saveValues(){
   const n=name.value.trim();if(!n)throw Error('请填写单品名称。');
-  const len=lengthSel?lengthSel.value:'',note=extra.value.trim(),redo=!reprocessLabel.hidden&&reprocess.checked;
-  if(redo&&!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再重新进行单品 AI 预处理。');
+  const len=lengthSel?lengthSel.value:'',note=extra.value.trim();
   await change(s=>{const x=s.items.find(y=>y.id===it.id);if(!x)return;x.name=n;if(lenOpts){if(len)x.length=len;else delete x.length}if(note)x.extra=note;else delete x.extra});
+ }
+ submit(body,'保存',async()=>{
+  const redo=!reprocessLabel.hidden&&reprocess.checked;
+  if(redo&&!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再重新进行单品 AI 预处理。');
+  await saveValues();
   finish(redo?'单品设置已保存，正在按补充要求重新预处理':'单品设置已保存');
   if(redo)preprocessItem(it.id);
- });
+ },{label:'重新生成',fn:async()=>{
+  if(!(key||state.apiKey||getStoredKey()))throw Error('请先在「生成设置」配置 API，再重新生成单品图。');
+  if(state.items.find(x=>x.id===it.id)?.status==='processing')throw Error('该单品正在预处理中，请稍候。');
+  await saveValues();
+  finish('设置已保存，正在重新生成单品图');
+  preprocessItem(it.id);
+ }});
 }
 async function deleteItem(id){
  const it=state.items.find(x=>x.id===id);
@@ -423,8 +433,23 @@ function field(body,label,node){const l=el('label',label);node.id=uid();l.htmlFo
 function input(type='text',value=''){const i=el('input');i.type=type;i.value=value;return i}
 function textarea(value=''){const t=el('textarea');t.value=value;t.rows=2;return t}
 function select(opts,value){const s=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;s.append(o)}s.value=value;return s}
-function submit(body,label,fn){const msg=el('div','','notice');msg.setAttribute('role','status');const b=button(label,async()=>{if(busy)return;busy=true;const old=b.textContent;b.textContent='处理中…';b.disabled=true;$('#close').disabled=true;msg.textContent='';const id=dialogNo;
- try{await fn(msg)}catch(e){if(dialogNo===id)msg.textContent=e.message}finally{busy=false;b.disabled=false;b.textContent=old;$('#close').disabled=false}},'primary');const a=el('div',undefined,'actions submit-actions');a.append(b);body.append(msg,a);return b}
+function submit(body,label,fn,extra){
+ const msg=el('div','','notice');msg.setAttribute('role','status');
+ const a=el('div',undefined,'actions submit-actions');
+ const primary=el('button',label,'primary');a.append(primary);
+ const secondary=extra?el('button',extra.label):null;if(secondary)a.append(secondary);
+ body.append(msg,a);
+ const run=async(fn,b)=>{
+  if(busy)return;busy=true;
+  const buttons=[primary,secondary].filter(Boolean),texts=buttons.map(x=>x.textContent);
+  buttons.forEach(x=>x.disabled=true);b.textContent='处理中…';$('#close').disabled=true;msg.textContent='';const id=dialogNo;
+  try{await fn(msg)}catch(e){if(dialogNo===id)msg.textContent=e.message}
+  finally{busy=false;buttons.forEach((x,i)=>{x.disabled=false;x.textContent=texts[i]});$('#close').disabled=false}
+ };
+ primary.onclick=e=>Promise.resolve().then(()=>run(fn,primary)).catch(e=>toast(e.message));
+ if(secondary)secondary.onclick=e=>Promise.resolve().then(()=>run(extra.fn,secondary)).catch(e=>toast(e.message));
+ return primary;
+}
 function finish(t){$('#modal').close();dialogNo++;toast(t)}
 async function readPhoto(file){if(!file)throw Error('请先选择一张照片。');if(file.size>25*1024*1024)throw Error('请选择小于 25 MB 的图片。');const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,1400/Math.max(im.width,im.height));const cv=canv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9)}finally{imageCache.delete(url);URL.revokeObjectURL(url)}}
 function filePicker(body,title){const f=input('file');f.accept='image/*';return field(body,title,f)}

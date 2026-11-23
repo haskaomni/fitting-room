@@ -27,7 +27,7 @@ const defaultApi={...PoseLib.DEFAULT_API};
 const KEY_STORE='fitting-room-api-key';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
-let state={items:[],myPoses:[],history:[],map:{...defaultMap},name:'白衬衫日常',extra:'',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
+let state={items:[],myPoses:[],history:[],map:{...defaultMap},recent:{},name:'白衬衫日常',extra:'',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
 let poseMeta=null,poseLoadError='',poseQuery='',poseLine='全部',lastRenderedTab=null;
 let tryQueue=[],tryRunning=false;
 const seedPortraits=window.PORTRAIT_ITEMS||[];
@@ -47,18 +47,23 @@ function chooseItem(s,item){
  if(item.status&&item.status!=='ready')return;
  if(s.map[item.slot]===item.id)return;
  s.map[item.slot]=item.id;
+ s.recent=s.recent||{};
+ s.recent[item.slot]=item.id;
  s.name='自由搭配';
 }
 function clearSlot(k){
  return change(s=>{
-  if(!(k in s.map))return;
+  const id=s.map[k];
+  if(!id)return;
+  s.recent=s.recent||{};
+  s.recent[k]=id;
   delete s.map[k];
   s.name='自由搭配';
  });
 }
 function clearSlots(){
  if(!Object.values(current()).some(Boolean))return Promise.resolve();
- return change(s=>{s.map={};s.name='自由搭配'}).then(()=>toast('已清空所有槽位'));
+ return change(s=>{s.recent=s.recent||{};Object.entries(s.map).forEach(([k,id])=>{if(id)s.recent[k]=id});s.map={};s.name='自由搭配'}).then(()=>toast('已清空所有槽位'));
 }
 function openDb(){return new Promise((res,rej)=>{const req=indexedDB.open('fitting-studio',1);req.onupgradeneeded=()=>req.result.createObjectStore('studio');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').objectStore('studio').get('wardrobe');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -197,7 +202,7 @@ async function preprocessItem(id){
 function posePrompt(cat,extra,view){
  const frame=cat==='上半身'?'upper-body crop from head to waist':'full body from head to toe';
  const notes=String(extra||'').trim(),camera=view?.en||'front view, camera at eye level',label=view?.zh||'正面';
- return `Convert the person in this photo into a clean black-and-white line-art pose reference for fashion design and character drawing. Extract only the body pose, action and limb positions from the source photo; ignore the original clothing, hair details, background, props, lighting and colors. Draw exactly one adult female figure with Japanese anime proportions and a clearly defined chest, waist and hip silhouette, ${frame}, centered on a pure white background. Render the exact same pose and action from a ${camera} (${label}), keeping the limb positions consistent. If the source photo shows only the upper body and no legs, use this fixed lower-body pose in every view: legs crossed at the ankles, right leg slightly bent, toes turned naturally outward. Keep that lower-body pose identical across all camera angles. If the source photo shows the full body, preserve its original lower-body pose exactly and keep the legs and feet consistent across all angles. Use thin black contour lines only: outline the body, add a central body axis line, and mark the shoulders, elbows, wrists, hips, knees and ankles with small circular joint markers to show the three-dimensional body structure. No shading, no color, no gradients, no shadows, no highlights, no rendering, no text, no watermark, no border. Leave the face blank and featureless so facial features can be added later. Non-sexual anatomical mannequin only: no genitalia, no nipples, no explicit content, no realistic skin texture. Only one subject; no other people, props or objects.${notes?` Additional requirements from the user (apply them): ${notes}.`:''}`;
+ return `Convert the person in this photo into a clean black-and-white line-art pose reference for fashion design and character drawing. Extract only the body pose, action and limb positions from the source photo; ignore the original clothing, hair details, background, props, lighting and colors. Draw exactly one adult female figure with Japanese anime proportions and a clearly defined chest, waist and hip silhouette, ${frame}, centered on a pure white background. Render the exact same pose and action from a ${camera} (${label}), keeping the limb positions consistent. If the source photo shows only the upper body and no legs, use this fixed lower-body pose in every view: stand with the weight on the left leg; the right leg is slightly bent and rests against the left leg, with both feet close together and toes turned naturally outward; do not cross the legs or ankles. Keep that lower-body pose identical across all camera angles. If the source photo shows the full body, preserve its original lower-body pose exactly and keep the legs and feet consistent across all angles. Use thin black contour lines only: outline the body, add a central body axis line, and mark the shoulders, elbows, wrists, hips, knees and ankles with small circular joint markers to show the three-dimensional body structure. No shading, no color, no gradients, no shadows, no highlights, no rendering, no text, no watermark, no border. Leave the face blank and featureless so facial features can be added later. Non-sexual anatomical mannequin only: no genitalia, no nipples, no explicit content, no realistic skin texture. Only one subject; no other people, props or objects.${notes?` Additional requirements from the user (apply them): ${notes}.`:''}`;
 }
 async function preprocessPose(id){
  try{
@@ -319,6 +324,7 @@ async function deleteItem(id){
   s.items=s.items.filter(x=>x.id!==id);
   let changed=false;
   Object.keys(s.map).forEach(k=>{if(s.map[k]===id){delete s.map[k];changed=true}});
+  if(s.recent)Object.keys(s.recent).forEach(k=>{if(s.recent[k]===id)delete s.recent[k]});
   if(changed)s.name='自由搭配';
   (s.history||[]).forEach(h=>{Object.keys(h.map||{}).forEach(k=>{if(h.map[k]===id)delete h.map[k]})});
  });
@@ -330,14 +336,35 @@ async function deleteHistory(id){
  await change(s=>{s.history=s.history.filter(x=>x.id!==id)});
  toast('已删除试穿记录');
 }
+function scrollPanelToItem(id){
+ const panel=$('#panel');
+ if(!panel)return;
+ const node=[...panel.querySelectorAll('[data-item-id]')].find(n=>n.dataset.itemId===id);
+ if(!node)return;
+ const pr=panel.getBoundingClientRect(),nr=node.getBoundingClientRect();
+ const top=panel.scrollTop+(nr.top-pr.top)-(panel.clientHeight-nr.height)/2;
+ panel.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+}
 function slotButton(k,item){
  const active=tab==='items'&&slot===k;
  const b=button('',e=>{
   if(e&&e.button!==0)return;
   if(active&&item)return clearSlot(k).then(()=>toast('已清空'+slotNames[k]+'槽位'));
+  if(!item){
+   const recentId=state.recent?.[k],recentItem=recentId?byId(recentId):null;
+   if(recentItem&&(!recentItem.status||recentItem.status==='ready')){
+    slot=k;tab='items';
+    return change(s=>{chooseItem(s,recentItem)}).then(()=>{
+     toast('已恢复'+slotNames[k]+'「'+recentItem.name+'」');
+     scrollPanelToItem(recentItem.id);
+     if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'});
+    });
+   }
+  }
   slot=k;
   tab='items';
   render();
+  if(item)scrollPanelToItem(item.id);
   if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'});
  },'slot slot-'+k+(active?' sel':''));
  b.title='左键选择，中键清空';
@@ -372,6 +399,7 @@ async function render(){
  const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
  for(const i of allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a))){
   const pending=i.status&&i.status!=='ready',len=i.length&&PoseLib.lenOf(i.slot,i.length),cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(i.name,i.origin+(len?' · '+len[1]:''),state.map[slot]===i.id,()=>{if(state.map[i.slot]===i.id)return clearSlot(i.slot);return change(s=>{chooseItem(s,i)})});
+  cell.dataset.itemId=i.id;
   if(pending){
    b.disabled=true;b.classList.add('item-pending');b.title=i.status==='error'?'预处理失败，请重试':'AI 预处理中，完成后可选用';
    if(i.status!=='error')b.append(el('span','AI 预处理中…','item-status'));
@@ -658,7 +686,7 @@ async function historyInfoHtml(h){
  return `<h4>${escHtml(h.name)}</h4><p class="lg-meta">${escHtml(h.mode)} · ${escHtml(new Date(h.at).toLocaleString('zh-CN'))}</p><div class="lg-info-block"><b>当时的搭配</b><div class="lg-items">${rows.join('')||'<p>无</p>'}</div></div>${poses?`<div class="lg-info-block"><b>姿势参考</b>${poses}</div>`:''}${extra}${prompt}<button type="button" class="lg-load-look" data-load-history="${escHtml(h.id)}">加载穿搭</button>`;
 }
 async function loadHistoryLook(h){
- await change(s=>{s.map={...h.map};s.name=h.name;s.extra=h.extra||'';const poses=(h.poses||[]).filter(p=>PoseLib.get(p.id));s.poses=poses.length?poses.map(p=>({...p})):[{...DEFAULT_POSE}];if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});
+ await change(s=>{s.map={...h.map};s.name=h.name;s.extra=h.extra||'';s.recent=s.recent||{};Object.entries(h.map||{}).forEach(([k,id])=>{if(id)s.recent[k]=id});const poses=(h.poses||[]).filter(p=>PoseLib.get(p.id));s.poses=poses.length?poses.map(p=>({...p})):[{...DEFAULT_POSE}];if(h.style)s.style=h.style;if(h.aspect)s.aspect=h.aspect});
  if(historyGallery){try{historyGallery.closeGallery()}catch(e){historyGallery.destroy(true)}}
  tab='items';render();toast('已载入记录中的搭配');
 }
@@ -710,6 +738,7 @@ window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.stat
   const saved=await read();
   if(saved)state={...state,...saved,map:saved.map&&typeof saved.map==='object'?{...saved.map}:{...defaultMap},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
   if(!Array.isArray(state.myPoses))state.myPoses=[];
+  if(!state.recent||typeof state.recent!=='object')state.recent={};
   PoseLib.setCustom(state.myPoses);
   if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];

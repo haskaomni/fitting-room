@@ -77,7 +77,7 @@
     return meta;
   }
   function setCustom(list) {
-    custom = Array.isArray(list) ? list.filter(p => p && p.id && Array.isArray(p.angles) && p.angles.length) : [];
+    custom = Array.isArray(list) ? list.filter(p => p && p.id && Array.isArray(p.angles) && p.angles.length).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
     poseMap.clear();
     if (meta) meta.poses.forEach(p => poseMap.set(p.id, p));
     custom.forEach(p => poseMap.set(p.id, p));

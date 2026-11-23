@@ -70,6 +70,11 @@ function read(){return new Promise((res,rej)=>{const r=db.transaction('studio').
 let writes=Promise.resolve();
 function change(fn){const task=writes.then(async()=>{const next=structuredClone(state);fn(next);await new Promise((res,rej)=>{const tx=db.transaction('studio','readwrite');tx.oncomplete=res;tx.onabort=()=>rej(Error('保存失败，请检查浏览器存储空间。'));tx.objectStore('studio').put(next,'wardrobe')});state=next;PoseLib.setCustom(state.myPoses||[]);render()});writes=task.catch(()=>{});return task}
 let timer;function toast(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3200)}
+function pulseButton(btn){
+ if(!btn)return;
+ btn.classList.remove('pulse');void btn.offsetWidth;btn.classList.add('pulse');
+ setTimeout(()=>btn.classList.remove('pulse'),720);
+}
 function showTip(anchor,text){
  const t=$('#tip');
  if(!t)return;
@@ -644,6 +649,7 @@ async function enqueueCurrentTry(){
  if(!(key||state.apiKey||getStoredKey())){toast('请先在「生成设置」填写 API Key。');return}
  const {all,portrait,garments,style,prompt}=currentTryConfig();
  if(!garments.length){toast('请先选择至少一件服装单品');return}
+ pulseButton($('#enqueue-try'));
  const imgs=await Promise.all(garments.map(itemData));
  const source=portrait?await itemData(portrait):'mannequin.webp';
  const poseImgs=state.poses.map(p=>PoseLib.angle(p.id,p.ai)?.src).filter(Boolean);

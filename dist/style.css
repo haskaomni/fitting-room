@@ -196,3 +196,25 @@ main{flex:1;min-height:0;width:100%;margin:0 auto;padding:18px 32px 24px;display
 .backup-box .actions{margin-top:8px}
 .backup-box input[type=file]{margin-top:6px}
 .backup-box .muted{font-size:12px}
+
+/* Styled file pickers */
+input[type=file]{width:100%;margin:8px 0;padding:8px 10px;font-size:14px;color:#756f69;background:#fbfaf9;border:1px dashed #d9d1cb;border-radius:10px;cursor:pointer}
+input[type=file]:hover{border-color:#a36a78;background:#fffaf9}
+input[type=file]::file-selector-button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:9px;background:#fff;color:#38322f;border:1px solid #dcd6d2;padding:7px 12px;margin-right:10px}
+input[type=file]:hover::file-selector-button{border-color:#a36a78;background:#fff6f8}
+input[type=file]::-webkit-file-upload-button{font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:9px;background:#fff;color:#38322f;border:1px solid #dcd6d2;padding:7px 12px;margin-right:10px}
+input[type=file]:hover::-webkit-file-upload-button{border-color:#a36a78;background:#fff6f8}
+
+/* Gallery zoom cursor */
+.lg-outer.lg-grab:not(.lg-zoomed) .lg-item.lg-complete.lg-zoomable .lg-img-wrap,
+.lg-outer.lg-grab:not(.lg-zoomed) .lg-item.lg-complete.lg-zoomable img.lg-object{cursor:zoom-in}
+.lg-outer.lg-zoomed .lg-item.lg-complete.lg-zoomable .lg-img-wrap,
+.lg-outer.lg-zoomed .lg-item.lg-complete.lg-zoomable img.lg-object{cursor:grab}
+.lg-outer.lg-zoomed .lg-item.lg-complete.lg-zoomable img.lg-object:active{cursor:grabbing}
+.file-picker{position:relative;display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 10px;background:#fbfaf9;border:1px dashed #d9d1cb;border-radius:10px;cursor:pointer;transition:border-color .15s,background .15s}
+.file-picker:hover{border-color:#a36a78;background:#fffaf9}
+.file-picker:focus-within{outline:3px solid #a85d70;outline-offset:2px}
+.file-input{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important;clip:rect(0 0 0 0)!important}
+.file-pick-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border-radius:9px;background:#fff;border:1px solid #dcd6d2;font-size:14px;font-weight:600;color:#38322f}
+.file-picker:hover .file-pick-btn{border-color:#a36a78;background:#fff6f8}
+.file-name{min-width:0;font-size:13px;color:#756f69;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

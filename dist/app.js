@@ -485,7 +485,18 @@ function submit(body,label,fn,extra){
 }
 function finish(t){$('#modal').close();dialogNo++;toast(t)}
 async function readPhoto(file){if(!file)throw Error('请先选择一张照片。');if(file.size>25*1024*1024)throw Error('请选择小于 25 MB 的图片。');const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,1400/Math.max(im.width,im.height));const cv=canv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9)}finally{imageCache.delete(url);URL.revokeObjectURL(url)}}
-function filePicker(body,title){const f=input('file');f.accept='image/*';return field(body,title,f)}
+function fileField(container,title,accept){
+ const f=input('file');f.accept=accept;f.className='file-input';
+ const wrap=el('label',undefined,'file-picker');
+ const btn=el('span','选择文件','file-pick-btn');
+ const name=el('span','未选择文件','file-name');
+ wrap.append(f,btn,name);
+ const l=el('label',title);l.htmlFor=f.id=uid();
+ container.append(l,wrap);
+ f.addEventListener('change',()=>{name.textContent=f.files[0]?.name||'未选择文件'});
+ return f;
+}
+function filePicker(body,title){return fileField(body,title,'image/*')}
 function pastedImage(data){
  return Array.from(data?.items||[]).find(i=>i.kind==='file'&&i.type.startsWith('image/'))?.getAsFile();
 }
@@ -708,10 +719,10 @@ function settings(){
  backup.append(el('b','衣橱数据备份'),el('p','导出/导入整个站点的本地数据，包括单品图片、自定义姿势、试穿记录、当前搭配和生成设置；不包含 API Key。建议定期导出备份。','muted'));
  const backupActions=el('div',undefined,'actions');
  const exportBtn=button('导出全部数据',()=>exportAllData(exportBtn));backupActions.append(exportBtn);
- const importInput=input('file');importInput.accept='application/json,.json';const importLabel=el('label','导入备份文件');importInput.id=uid();importLabel.htmlFor=importInput.id;
+ const importInput=fileField(backup,'导入备份文件','application/json,.json');
  const backupStatus=el('p','','muted');backupStatus.setAttribute('role','status');
  importInput.onchange=()=>{const f=importInput.files[0];importInput.value='';if(f)importAllData(f,backupStatus)};
- backup.append(backupActions,importLabel,importInput,backupStatus);body.append(backup);
+ backup.append(backupActions,backupStatus);body.append(backup);
  submit(body,'应用设置',async()=>{
   const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
   if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');
@@ -795,6 +806,27 @@ function tryForm(){
  promptDetails.append(el('summary','试穿提示词（自动合成，可编辑）'),promptText,promptActions);
  area.append(promptDetails);refreshPrompt(true);
 }
+function bindGalleryImageZoom(gallery){
+ const bind=()=>{
+  const outer=gallery.outer&&gallery.outer.get?gallery.outer.get():null;
+  if(!outer)return false;
+  if(outer.dataset.zoomClickBound)return true;
+  outer.dataset.zoomClickBound='1';
+  const zoom=()=>{
+   if(outer.classList.contains('lg-zoomed'))return;
+   const btn=outer.querySelector('.lg-zoom-in');
+   if(btn)btn.click();
+  };
+  outer.addEventListener('click',e=>{
+   if(!e.target.closest?.('img.lg-object'))return;
+   if(outer.classList.contains('lg-zoomed'))return;
+   zoom();setTimeout(zoom,300);
+  },true);
+  return true;
+ };
+ if(bind())return;
+ let n=0;const timer=setInterval(()=>{if(bind()||++n>20)clearInterval(timer)},50);
+}
 let historyGallery=null,itemGallery=null;
 async function openItemGallery(id){
  if(typeof lightGallery==='undefined'){toast('图片浏览插件加载失败');return}
@@ -831,6 +863,7 @@ async function openItemGallery(id){
   loop:true
  });
  itemGallery.openGallery(index);
+ bindGalleryImageZoom(itemGallery);
 }
 async function historyInfoHtml(h){
  const rows=await Promise.all((h.items||[]).map(async it=>{
@@ -882,6 +915,7 @@ async function openHistoryGallery(id){
   loop:true
  });
  historyGallery.openGallery(index);
+ bindGalleryImageZoom(historyGallery);
 }
 $('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)openCloset()};$('#open-closet').onclick=openCloset;$('#closet-back').onclick=closeCloset;$('#settings').onclick=settings;$('#open-history').onclick=()=>{tab='history';render();if(innerWidth<=820)openCloset()};$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 addEventListener('resize',()=>{if(innerWidth>820)closeCloset()});

@@ -10,15 +10,18 @@ const POSE_VIEWS=[
  {key:'diag',zh:'斜侧',en:'three-quarter view, camera at 45 degrees'}
 ];
 const seedItems=[
- ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],
+ ['bob','黑色齐刘海短发','hair','hair'],['waves','栗棕波浪长发','hair','hair'],['pony','黑色高马尾','hair','hair'],['short','栗色侧分短发','hair','hair'],
  ['noir','黑色无袖连衣裙','dress','dress','knee'],['floral','雾蓝碎花裙','dress','dress','midi'],['dots','红色波点吊带裙','dress','dress','midi'],
+ ['satin','香槟缎面吊带裙','dress','dress','midi'],['green','墨绿方领针织裙','dress','dress','knee'],
  ['camel','驼色短西装','outer','outer'],['jacket','靛蓝牛仔夹克','outer','outer'],['cream','奶油白针织开衫','outer','outer'],
+ ['trench','米色双排扣风衣','outer','outer'],['leather','黑色皮夹克','outer','outer'],
  ['iv','象牙白长袖衬衫','top','shirt','highhip'],['bl','浅蓝短袖衬衫','top','shirt','highhip'],['pk','豆沙粉圆领衫','top','tee','hip'],
+ ['puff','白色泡泡袖衬衫','top','shirt','waist'],['navy','藏青条纹针织衫','top','knit','waist'],['red','酒红短款开衫','top','cardigan','crop'],
  ['sk','炭灰百褶裙','bottom','skirt'],['tr','墨绿直筒裤','bottom','trousers'],
- ['jeans','蓝色直筒牛仔裤','bottom','jeans'],
+ ['jeans','蓝色直筒牛仔裤','bottom','jeans'],['pleat','黑色百褶中长裙','bottom','skirt'],['wide','米白阔腿裤','bottom','trousers'],
  ['rib','白色罗纹短袜','socks','socks'],['knee','炭灰过膝袜','socks','socks'],['ruffle','浅粉花边短袜','socks','socks'],
  ['mary','酒红玛丽珍鞋','shoes','mary'],
- ['wh','白色运动鞋','shoes','sneaker'],['gr','灰色休闲鞋','shoes','sneaker']
+ ['wh','白色运动鞋','shoes','sneaker'],['gr','灰色休闲鞋','shoes','sneaker'],['boot','黑色粗跟短靴','shoes','boot'],['loafer','棕色乐福鞋','shoes','loafer']
 ].map(([id,name,slot,kind,length])=>({id,name,slot,kind,length,photo:'catalog/'+id+'.webp',origin:'预设'}));
 const defaultMap={top:'iv',bottom:'sk',shoes:'wh'};
 const DEFAULT_POSE={id:'full_single_P017',ai:0};

@@ -17,8 +17,11 @@ const seedItems=[
  ['redruffle','红色荷叶边不规则中长裙','dress','dress','midi'],['pinkfloral','粉色印花吊带中长裙','dress','dress','midi'],['plaid','紫橙格纹吊带短裙','dress','dress','mini'],['redsweet','正红吊带收腰短裙','dress','dress','mini'],['redtier','橘红挂脖层叠长裙','dress','dress','long'],
  ['cable','奶油色系带针织开衫','outer','outer'],['rufflecard','黑色荷叶边短开衫','outer','outer'],['lilaclace','香芋紫蕾丝短开衫','outer','outer'],['pearlcard','米白珍珠边针织开衫','outer','outer'],['whitelace','白色蕾丝荷叶边开衫','outer','outer'],
  ['lavender','浅紫针织短开衫','outer','outer'],['tweedblack','黑色珍珠边小香风外套','outer','outer'],['chiffon','奶油色雪纺短披肩','outer','outer'],['ivorycard','象牙白系带针织开衫','outer','outer'],['bellcard','黑色荷叶边喇叭袖开衫','outer','outer'],
- ['iv','象牙白长袖衬衫','top','shirt','highhip'],['bl','浅蓝短袖衬衫','top','shirt','highhip'],['pk','豆沙粉圆领衫','top','tee','hip'],
- ['puff','白色泡泡袖衬衫','top','shirt','waist'],['navy','藏青条纹针织衫','top','knit','waist'],['red','酒红短款开衫','top','cardigan','crop'],
+ ['creamtop','奶油色泡泡袖衬衫','top','shirt','waist'],['pinktop','粉色泡泡袖衬衫','top','shirt','waist'],['floraltop','米白碎花挂脖上衣','top','halter','waist'],['winecami','酒红蕾丝吊带背心','top','cami','waist'],['ivorycami','象牙白缎面吊带背心','top','cami','waist'],['blackcami','黑色蕾丝吊带背心','top','cami','waist'],
+ ['lavendertop','浅紫罗纹长袖上衣','top','knit','waist'],['ribtop','象牙白罗纹长袖上衣','top','knit','waist'],['floralsquare','粉白碎花方领上衣','top','blouse','waist'],['ivoryruffle','象牙白荷叶边衬衫','top','blouse','waist'],['mauvetop','豆沙紫褶皱长袖上衣','top','knit','waist'],['blackoneshoulder','黑色斜肩透视上衣','top','top','waist'],
+ ['creamfloral','奶油碎花方领上衣','top','blouse','waist'],['wineoff','酒红褶皱一字肩上衣','top','top','waist'],['sagetop','鼠尾草绿褶皱上衣','top','top','waist'],['blackhalter','黑色挂脖系带上衣','top','halter','waist'],['pinkhalter','粉色镂空挂脖上衣','top','halter','waist'],['ivorywrap','象牙白交叉无袖上衣','top','top','waist'],
+ ['blueoff','浅蓝一字肩褶皱上衣','top','top','waist'],['ivoryone','象牙白斜肩上衣','top','top','waist'],['brownknit','棕色罗纹高领背心','top','knit','waist'],['floralcami','米白碎花吊带背心','top','cami','waist'],['pinkoff','豆沙粉一字肩上衣','top','top','waist'],['blacklace','黑色蕾丝一字肩上衣','top','top','waist'],
+ ['highneck','象牙白木耳边高领衬衫','top','blouse','waist'],['blackblouse','黑色透视蝴蝶结衬衫','top','blouse','waist'],['ivorypuff','象牙白泡泡袖褶皱上衣','top','top','waist'],['lavenderhalter','浅紫缎面挂脖上衣','top','halter','waist'],['pinkcami','豆沙粉蕾丝吊带背心','top','cami','waist'],['floralwrap','米白碎花交叉上衣','top','top','waist'],
  ['sk','炭灰百褶裙','bottom','skirt'],['tr','墨绿直筒裤','bottom','trousers'],
  ['jeans','蓝色直筒牛仔裤','bottom','jeans'],['pleat','黑色百褶中长裙','bottom','skirt'],['wide','米白阔腿裤','bottom','trousers'],
  ['rib','白色罗纹短袜','socks','socks'],['knee','炭灰过膝袜','socks','socks'],['ruffle','浅粉花边短袜','socks','socks'],
@@ -26,7 +29,7 @@ const seedItems=[
  ['blackmary','黑色玛丽珍粗跟鞋','shoes','mary'],['ivorymary','米白玛丽珍粗跟鞋','shoes','mary'],['winemary','酒红玛丽珍粗跟鞋','shoes','mary'],['blackbow','黑色蝴蝶结后空高跟鞋','shoes','bow'],['ivorybow','米白蝴蝶结后空高跟鞋','shoes','bow'],
  ['pinkflat','粉色蝴蝶结平底鞋','shoes','flat'],['blackflat','黑色蝴蝶结平底鞋','shoes','flat'],['ivoryloafer','米白马衔扣乐福鞋','shoes','loafer'],['blackplatform','黑色厚底玛丽珍鞋','shoes','platform'],['ivoryplatform','米白厚底玛丽珍鞋','shoes','platform']
 ].map(([id,name,slot,kind,length])=>({id,name,slot,kind,length,photo:'catalog/'+id+'.webp',origin:'预设'}));
-const defaultMap={top:'iv',bottom:'sk',shoes:'ivorymary'};
+const defaultMap={top:'creamtop',bottom:'sk',shoes:'ivorymary'};
 const DEFAULT_POSE={id:'full_single_P017',ai:0};
 const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',neutral:true};
 const defaultApi={...PoseLib.DEFAULT_API};
@@ -936,7 +939,7 @@ window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.stat
   db=await openDb();
   const saved=await read();
   if(saved)state={...state,...saved,map:saved.map&&typeof saved.map==='object'?{...saved.map}:{...defaultMap},api:{...defaultApi,...(saved.api||{})},poses:Array.isArray(saved.poses)?saved.poses:[]};
-  const legacyIds={noir:'blackpeplum',floral:'pinkfloral',dots:'polka',satin:'peach',green:'forest',camel:'cable',jacket:'tweedblack',cream:'ivorycard',trench:'chiffon',leather:'bellcard',wh:'ivorymary',mary:'winemary',gr:'blackflat',boot:'blackplatform',loafer:'ivoryloafer'};
+  const legacyIds={noir:'blackpeplum',floral:'pinkfloral',dots:'polka',satin:'peach',green:'forest',camel:'cable',jacket:'tweedblack',cream:'ivorycard',trench:'chiffon',leather:'bellcard',wh:'ivorymary',mary:'winemary',gr:'blackflat',boot:'blackplatform',loafer:'ivoryloafer',iv:'creamtop',bl:'blueoff',pk:'pinktop',puff:'ivorypuff',navy:'mauvetop',red:'wineoff'};
   const migrateIds=obj=>{if(!obj)return;Object.keys(obj).forEach(k=>{if(legacyIds[obj[k]])obj[k]=legacyIds[obj[k]]})};
   migrateIds(state.map);migrateIds(state.recent);
   if(!Array.isArray(state.myPoses))state.myPoses=[];

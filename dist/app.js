@@ -376,6 +376,13 @@ function scrollPanelToItem(id){
  const top=panel.scrollTop+(nr.top-pr.top)-(panel.clientHeight-nr.height)/2;
  panel.scrollTo({top:Math.max(0,top),behavior:'smooth'});
 }
+function openCloset(){
+ if(innerWidth>820)return;
+ $('.workspace').classList.add('closet-open');
+}
+function closeCloset(){
+ $('.workspace').classList.remove('closet-open');
+}
 function slotButton(k,item){
  const active=tab==='items'&&slot===k;
  const b=button('',e=>{
@@ -388,7 +395,7 @@ function slotButton(k,item){
     return change(s=>{chooseItem(s,recentItem)}).then(()=>{
      toast('已恢复'+slotNames[k]+'「'+recentItem.name+'」');
      scrollPanelToItem(recentItem.id);
-     if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'});
+     if(innerWidth<=820)openCloset();
     });
    }
   }
@@ -396,7 +403,7 @@ function slotButton(k,item){
   tab='items';
   render();
   if(item)scrollPanelToItem(item.id);
-  if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'});
+  if(innerWidth<=820)openCloset();
  },'slot slot-'+k+(active?' sel':''));
  b.title='左键选择，中键清空';
  b.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
@@ -425,6 +432,7 @@ async function render(){
  $('#enqueue-try').disabled=!hasItems;
  $('#slots').replaceChildren(...Object.keys(slotNames).map(k=>slotButton(k,items[k])));
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
+ const closetTitle=$('#closet-title');if(closetTitle)closetTitle.textContent={pose:'姿势',items:'单品',history:'试穿记录'}[tab]||'衣橱';
  const p=$('#panel'),keepScroll=lastRenderedTab===tab,panelScroll=keepScroll?p.scrollTop:0;p.replaceChildren();const grid=el('div',undefined,'grid');
  if(tab==='items'){
  const chips=el('div',undefined,'chips');for(const [k,n] of Object.entries(slotNames))chips.append(button(n,()=>{slot=k;render()},'chip'+(slot===k?' active':'')));p.append(chips,row(el('h3',slotNames[slot]+'单品'),button('添加',()=>addForm())),grid);
@@ -769,7 +777,8 @@ async function openHistoryGallery(id){
  });
  historyGallery.openGallery(index);
 }
-$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)$('#panel').scrollIntoView({behavior:'smooth',block:'start'})};$('#settings').onclick=settings;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)openCloset()};$('#open-closet').onclick=openCloset;$('#closet-back').onclick=closeCloset;$('#settings').onclick=settings;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+addEventListener('resize',()=>{if(innerWidth>820)closeCloset()});
 document.addEventListener('click',e=>{if(!e.target.closest?.('#item-menu'))hideItemMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideItemMenu()});
 document.addEventListener('scroll',hideItemMenu,true);

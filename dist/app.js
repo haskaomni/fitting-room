@@ -699,6 +699,22 @@ async function importAllData(file,statusEl){
   toast('导入失败：'+e.message);
  }
 }
+async function clearAllData(){
+ if(!confirm('确定清除全部本地数据？此操作不可恢复。'))return;
+ if(!confirm('再次确认：将删除衣橱、自定义姿势、试穿记录、当前搭配、生成设置和 API Key。'))return;
+ try{
+  setStoredKey('');key='';
+  try{if(db)db.close()}catch(e){}
+  await new Promise((res,rej)=>{
+   const req=indexedDB.deleteDatabase('fitting-studio');
+   req.onsuccess=()=>res();
+   req.onerror=()=>rej(req.error||Error('删除数据库失败'));
+   req.onblocked=()=>rej(Error('数据库被其他页面占用，请关闭其他标签页后重试'));
+  });
+  toast('已清除全部本地数据，正在刷新');
+  setTimeout(()=>location.reload(),350);
+ }catch(e){toast('清除失败：'+e.message)}
+}
 function settings(){
  const body=modal('生成设置');
  body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));
@@ -728,7 +744,9 @@ function settings(){
  const importInput=fileField(backup,'导入备份文件','application/json,.json');
  const backupStatus=el('p','','muted');backupStatus.setAttribute('role','status');
  importInput.onchange=()=>{const f=importInput.files[0];importInput.value='';if(f)importAllData(f,backupStatus)};
- backup.append(backupActions,backupStatus);body.append(backup);
+ const clearRow=el('div',undefined,'actions danger-row');
+ clearRow.append(button('清除全部数据',()=>clearAllData(),'danger'));
+ backup.append(backupActions,backupStatus,clearRow,el('p','清除后不可恢复：衣橱、自定义姿势、试穿记录、当前搭配、生成设置和 API Key 都会被删除。','muted'));body.append(backup);
  submit(body,'应用设置',async()=>{
   const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
   if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');

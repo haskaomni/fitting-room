@@ -218,3 +218,6 @@ input[type=file]:hover::-webkit-file-upload-button{border-color:#a36a78;backgrou
 .file-pick-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border-radius:9px;background:#fff;border:1px solid #dcd6d2;font-size:14px;font-weight:600;color:#38322f}
 .file-picker:hover .file-pick-btn{border-color:#a36a78;background:#fff6f8}
 .file-name{min-width:0;font-size:13px;color:#756f69;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.backup-box .danger-row{margin-top:14px;padding-top:12px;border-top:1px solid #f0d9dd}
+.backup-box .danger{color:#8b394f;border-color:#d8b4bb}
+.backup-box .danger:hover{background:#fbf1f2;border-color:#b77d89}

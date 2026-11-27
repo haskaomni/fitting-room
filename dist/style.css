@@ -191,3 +191,8 @@ main{flex:1;min-height:0;width:100%;margin:0 auto;padding:18px 32px 24px;display
  .workspace .studio .stage{flex:1;height:auto;min-height:320px}
 }
 @media(max-width:820px){#model-picker{inset:2% 25% 0;width:50%}}
+.backup-box{margin-top:18px;border-top:1px solid #e9e3de;padding-top:12px}
+.backup-box b{display:block;margin-bottom:4px}
+.backup-box .actions{margin-top:8px}
+.backup-box input[type=file]{margin-top:6px}
+.backup-box .muted{font-size:12px}

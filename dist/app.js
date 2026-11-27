@@ -620,6 +620,64 @@ document.addEventListener('paste',e=>{
  if(tab==='items'){e.preventDefault();addForm(blob)}
  else if(tab==='pose'){e.preventDefault();addPoseForm(blob)}
 });
+function formatBytes(n){
+ if(n<1024)return n+' B';
+ if(n<1048576)return (n/1024).toFixed(1)+' KB';
+ return (n/1048576).toFixed(2)+' MB';
+}
+function exportAllData(btn){
+ const old=btn.textContent;btn.disabled=true;btn.textContent='打包中…';
+ setTimeout(()=>{
+  try{
+   const {apiKey,...wardrobe}=state;
+   const payload={format:'fitting-room-backup',version:1,exportedAt:new Date().toISOString(),wardrobe};
+   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='fitting-room-backup-'+new Date().toISOString().slice(0,10)+'.json';
+   document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),1500);
+   toast('备份已导出（'+formatBytes(blob.size)+'）');
+  }catch(e){toast('导出失败：'+e.message)}
+  finally{btn.disabled=false;btn.textContent=old}
+ },30);
+}
+async function importAllData(file,statusEl){
+ try{
+  statusEl.textContent='正在读取备份…';
+  const raw=await file.text();
+  let data;
+  try{data=JSON.parse(raw)}catch(e){throw Error('备份文件不是有效的 JSON。')}
+  const w=data&&data.wardrobe?data.wardrobe:data;
+  if(!w||typeof w!=='object'||!Array.isArray(w.items)||!Array.isArray(w.history))throw Error('不是有效的衣橱备份文件。');
+  if(!confirm('导入会覆盖当前浏览器里的全部衣橱数据，确定继续？')){statusEl.textContent='已取消导入。';return}
+  statusEl.textContent='正在写入本地数据…';
+  const cleanMap=map=>{const out={};if(map&&typeof map==='object')Object.entries(map).forEach(([k,v])=>{if(typeof v==='string')out[k]=v});return out};
+  const items=w.items.filter(x=>x&&typeof x==='object'&&x.id&&x.slot);
+  const myPoses=(Array.isArray(w.myPoses)?w.myPoses:[]).filter(x=>x&&typeof x==='object'&&x.id&&Array.isArray(x.angles));
+  const history=w.history.filter(x=>x&&typeof x==='object'&&x.id);
+  const poses=(Array.isArray(w.poses)?w.poses:[]).filter(x=>x&&typeof x==='object'&&x.id).slice(0,1);
+  const next={
+   items,myPoses,history,
+   map:w.map&&typeof w.map==='object'?cleanMap(w.map):{...defaultMap},
+   recent:w.recent&&typeof w.recent==='object'?cleanMap(w.recent):{},
+   name:typeof w.name==='string'?w.name:'自由搭配',
+   extra:typeof w.extra==='string'?w.extra:'',
+   poses:poses.length?poses:[{...DEFAULT_POSE}],
+   style:typeof w.style==='string'?w.style:'keep',
+   promptLang:w.promptLang==='zh'?'zh':'en',
+   aspect:typeof w.aspect==='string'?w.aspect:'2:3',
+   neutral:w.neutral!==false,
+   api:{...defaultApi,...(w.api&&typeof w.api==='object'?w.api:{})}
+  };
+  await change(s=>{Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,next)});
+  statusEl.textContent='导入完成，正在刷新…';
+  toast('备份已导入，正在刷新');
+  setTimeout(()=>location.reload(),500);
+ }catch(e){
+  statusEl.textContent='导入失败：'+e.message;
+  toast('导入失败：'+e.message);
+ }
+}
 function settings(){
  const body=modal('生成设置');
  body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));
@@ -642,6 +700,14 @@ function settings(){
  row.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
  row.append(button('清除密钥',async()=>{k.value='';setStoredKey('');await change(s=>{delete s.apiKey});key='';msg.className='notice good';msg.textContent='已清除密钥'}));
  body.append(row);
+ const backup=el('div',undefined,'backup-box');
+ backup.append(el('b','衣橱数据备份'),el('p','导出/导入整个站点的本地数据，包括单品图片、自定义姿势、试穿记录、当前搭配和生成设置；不包含 API Key。建议定期导出备份。','muted'));
+ const backupActions=el('div',undefined,'actions');
+ const exportBtn=button('导出全部数据',()=>exportAllData(exportBtn));backupActions.append(exportBtn);
+ const importInput=input('file');importInput.accept='application/json,.json';const importLabel=el('label','导入备份文件');importInput.id=uid();importLabel.htmlFor=importInput.id;
+ const backupStatus=el('p','','muted');backupStatus.setAttribute('role','status');
+ importInput.onchange=()=>{const f=importInput.files[0];importInput.value='';if(f)importAllData(f,backupStatus)};
+ backup.append(backupActions,importLabel,importInput,backupStatus);body.append(backup);
  submit(body,'应用设置',async()=>{
   const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
   if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');

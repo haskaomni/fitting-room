@@ -309,7 +309,11 @@ function showMenu(x,y,title,actions){
  m.style.left=Math.min(x,innerWidth-r.width-8)+'px';
  m.style.top=Math.min(y,innerHeight-r.height-8)+'px';
 }
-function showItemMenu(x,y,it){showMenu(x,y,it.name,[{label:'设置',fn:()=>editItem(it)},{label:'删除单品',fn:()=>deleteItem(it.id),danger:true}])}
+function showItemMenu(x,y,it){
+ const actions=[{label:'放大查看',fn:()=>openItemGallery(it.id)}];
+ if(it.origin!=='预设')actions.push({label:'设置',fn:()=>editItem(it)},{label:'删除单品',fn:()=>deleteItem(it.id),danger:true});
+ showMenu(x,y,it.name,actions);
+}
 function showHistoryMenu(x,y,h){showMenu(x,y,h.name,[{label:'删除记录',fn:()=>deleteHistory(h.id),danger:true}])}
 function editItem(it){
  const body=modal('设置单品'),preview=el('div');body.append(preview);
@@ -445,7 +449,7 @@ async function render(){
   }
   const z=button('',()=>zoomItem(i),'zoom-btn');z.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>';z.title='放大浏览';z.setAttribute('aria-label','放大浏览 '+i.name);
   box.append(b,z);cell.append(box);
-  cell.addEventListener('contextmenu',e=>{if(i.origin==='预设'){e.preventDefault();toast('预设单品不可编辑');return}e.preventDefault();showItemMenu(e.clientX,e.clientY,i)});
+  cell.addEventListener('contextmenu',e=>{e.preventDefault();showItemMenu(e.clientX,e.clientY,i)});
   if(i.status==='error')box.append(button('重试预处理',()=>preprocessItem(i.id),'retry-btn'));
   grid.append(cell);
   itemData(i).then(src=>b.prepend(pic(src,i.name))).catch(e=>toast(e.message));
@@ -791,7 +795,43 @@ function tryForm(){
  promptDetails.append(el('summary','试穿提示词（自动合成，可编辑）'),promptText,promptActions);
  area.append(promptDetails);refreshPrompt(true);
 }
-let historyGallery=null;
+let historyGallery=null,itemGallery=null;
+async function openItemGallery(id){
+ if(typeof lightGallery==='undefined'){toast('图片浏览插件加载失败');return}
+ const list=allItems().filter(i=>i.slot===slot).sort((a,b)=>itemRank(b)-itemRank(a));
+ const index=list.findIndex(x=>x.id===id);
+ if(index<0)return;
+ const items=await Promise.all(list.map(async it=>{
+  let src='';try{src=await itemData(it)}catch(e){}
+  const len=it.length&&PoseLib.lenOf(it.slot,it.length);
+  return {src,subHtml:`<h4>${escHtml(it.name)}</h4><p class="lg-meta">${escHtml(it.origin)} · ${escHtml(slotNames[it.slot]||it.slot)}${len?' · '+escHtml(len[1]):''}</p>`};
+ }));
+ if(itemGallery){itemGallery.destroy(true);itemGallery=null}
+ itemGallery=lightGallery($('#item-gallery'),{
+  plugins:window.lgZoom?[window.lgZoom]:[],
+  dynamic:true,
+  dynamicEl:items,
+  speed:300,
+  download:false,
+  counter:false,
+  share:false,
+  fullscreen:false,
+  autoplay:false,
+  progressBar:false,
+  thumbnail:false,
+  rotate:false,
+  flip:false,
+  actualSize:false,
+  showZoomInOutIcons:true,
+  pager:false,
+  closable:true,
+  controls:true,
+  closeOnTap:false,
+  mousewheel:false,
+  loop:true
+ });
+ itemGallery.openGallery(index);
+}
 async function historyInfoHtml(h){
  const rows=await Promise.all((h.items||[]).map(async it=>{
   const l=it.length&&PoseLib.lenOf(it.slot,it.length);
@@ -843,7 +883,7 @@ async function openHistoryGallery(id){
  });
  historyGallery.openGallery(index);
 }
-$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)openCloset()};$('#open-closet').onclick=openCloset;$('#closet-back').onclick=closeCloset;$('#settings').onclick=settings;$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+$('#model-picker').onclick=()=>{tab='pose';render();if(innerWidth<=820)openCloset()};$('#open-closet').onclick=openCloset;$('#closet-back').onclick=closeCloset;$('#settings').onclick=settings;$('#open-history').onclick=()=>{tab='history';render();if(innerWidth<=820)openCloset()};$('#clear-slots').onclick=clearSlots;$('#tryon').onclick=tryForm;$('#enqueue-try').onclick=enqueueCurrentTry;document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 addEventListener('resize',()=>{if(innerWidth>820)closeCloset()});
 document.addEventListener('click',e=>{if(!e.target.closest?.('#item-menu'))hideItemMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideItemMenu()});

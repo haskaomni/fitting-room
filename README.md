@@ -55,7 +55,7 @@ python3 -m http.server 8000 --bind 0.0.0.0 --directory dist
 | server.py | 本地静态服务器 + `/api/proxy` 透传 |
 | functions/api/proxy.js | Cloudflare Pages Function 版本的 `/api/proxy` |
 | proxy-allow.txt | 本地测试用的 HTTP / 非 443 中转白名单 |
-| dist/catalog/ | 33 张预设单品图 |
+| dist/catalog/ | 63 张预设单品图 |
 | dist/mannequin.webp | AI 试穿使用的白模参考图 |
 | dist/ivory.webp、dist/blue.webp | 两张搭配缩略图 |
 | scripts/import-poses.py | 从 PoseWear 构建产物重新导入非成人向姿势 |

@@ -69,20 +69,18 @@ def make_outro():
     d = ImageDraw.Draw(im)
     center_text(d, 300, '女装模拟器', font(SERIF, 96), WHITE)
     center_text(d, 410, 'AI 虚拟试衣间', font(SANS_R, 32), MUTED)
-    # URL pill
-    text = 'nz.ai-game.com'
-    f = font(SANS, 54)
-    bb = d.textbbox((0, 0), text, font=f)
-    tw = bb[2] - bb[0]
-    pw, ph = tw + 120, 112
+    # simple call-to-action pill, no URL
+    text = '立即体验'
+    f = font(SANS, 42)
+    pw, ph = 340, 104
     x0, y0 = W//2 - pw//2, 500
     pill = Image.new('RGBA', (pw, ph), (0, 0, 0, 0))
     pd = ImageDraw.Draw(pill)
-    pd.rounded_rectangle([0, 0, pw, ph], radius=56, fill=(255,255,255,18), outline=ACCENT + (180,), width=2)
+    pd.rounded_rectangle([0, 0, pw, ph], radius=52, fill=(255,255,255,18), outline=ACCENT + (180,), width=2)
     im.alpha_composite(pill, (x0, y0))
     d = ImageDraw.Draw(im)
     center_text(d, y0 + ph//2 + 2, text, f, WHITE)
-    center_text(d, 690, '立即体验 · 100+ 单品 · 98 组姿势', font(SANS_R, 26), MUTED)
+    center_text(d, 690, '100+ 单品 · 98 组姿势 · AI 真人试穿', font(SANS_R, 26), MUTED)
     d.rounded_rectangle([W//2 - 40, 760, W//2 + 40, 764], radius=2, fill=ACCENT)
     center_text(d, 820, '所有数据保存在本地浏览器', font(SANS_R, 22), (150, 132, 126))
     p = os.path.join(BUILD, 'outro.png'); im.convert('RGB').save(p); return p

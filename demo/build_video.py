@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(ROOT, 'screens')
+NARR = os.path.join(ROOT, 'narration')
 BUILD = os.path.join(ROOT, 'build')
 OUT = os.path.join(ROOT, 'fitting-room-demo.mp4')
 W, H = 1920, 1080
@@ -136,47 +137,64 @@ def make_mobile_combo():
     p = os.path.join(BUILD, 'mobile.png'); bg.convert('RGB').save(p); return p
 
 SCENES = [
-    ('title.png', 4.0, None, 1.015),
-    ('01-overview.png', 8.5, '选姿势 · 换单品，实时预览整套搭配', 1.035),
-    ('02-pose.png', 7.5, '98 组姿势参考，每组 5 个角度', 1.035),
-    ('03-items.png', 8.0, '100+ 预设单品，也可以上传自己的衣服', 1.04),
-    ('04-tryon.png', 8.0, '自动合成试穿提示词，可追加要求', 1.035),
-    ('05-generating.png', 5.0, '加入队列，AI 生成真人试穿图', 1.03),
-    ('06-result.png', 6.0, '生成完成，自动保存到试穿记录', 1.035),
-    ('07-gallery.png', 9.0, '大图查看、缩放、下载，保留当时搭配', 1.045),
-    ('08-settings.png', 7.0, '本地存储，支持导出备份与清除数据', 1.035),
-    ('mobile.png', 8.0, '手机端同样可用，衣橱以二级页面展开', 1.025),
-    ('outro.png', 5.0, None, 1.015),
+    ('title.png', '00-title', None, 1.015),
+    ('01-overview.png', '01-overview', '选姿势 · 换单品，实时预览整套搭配', 1.035),
+    ('02-pose.png', '02-pose', '98 组姿势参考，每组 5 个角度', 1.035),
+    ('03-items.png', '03-items', '100+ 预设单品，也可以上传自己的衣服', 1.04),
+    ('04-tryon.png', '04-tryon', '自动合成试穿提示词，可追加要求', 1.035),
+    ('05-generating.png', '05-generating', '加入队列，AI 生成真人试穿图', 1.03),
+    ('06-result-user.png', '06-result', '生成完成，自动保存到试穿记录', 1.035),
+    ('07-gallery-user.png', '07-gallery', '大图查看、缩放、下载，保留当时搭配', 1.045),
+    ('08-gallery2-user.png', '08-gallery2', '每一套搭配的详情都会完整保留', 1.045),
+    ('08-settings.png', '09-settings', '本地存储，支持导出备份与清除数据', 1.035),
+    ('mobile.png', '10-mobile', '手机端同样可用，衣橱以二级页面展开', 1.025),
+    ('outro.png', '11-outro', None, 1.015),
 ]
 
 def run(cmd):
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
-def build_scene(name, dur, cap, zoom_end, idx):
+def audio_duration(name):
+    p = os.path.join(NARR, name + '.mp3')
+    if not os.path.exists(p):
+        raise SystemExit('missing narration: ' + p)
+    out = subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',p], text=True)
+    return float(out.strip())
+
+def build_scene(name, audio_name, cap, zoom_end, idx):
     src = os.path.join(BUILD, name)
     if not os.path.exists(src): src = os.path.join(SHOTS, name)
     out = os.path.join(BUILD, f'scene{idx:02d}.mp4')
+    adur = audio_duration(audio_name)
+    dur = max(4.0, adur + 1.2)
     frames = max(2, int(round(dur * FPS)))
     zexpr = f"min(zoom+{(zoom_end-1)/frames:.8f},{zoom_end})"
     vf = (
         f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
         f"zoompan=z='{zexpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={FPS}"
     )
+    if idx == 0:
+        vf += ",fade=t=in:st=0:d=0.6"
+    if idx == len(SCENES) - 1:
+        vf += f",fade=t=out:st={dur-0.8:.3f}:d=0.8"
+    af = f"adelay=600|600,apad=pad_dur=0.6"
+    if idx == len(SCENES) - 1:
+        af += f",afade=t=out:st={dur-0.8:.3f}:d=0.8"
     if cap:
         cpath = os.path.join(BUILD, f'cap{idx:02d}.png')
         make_caption(cap).save(cpath)
         cmd = [
-            'ffmpeg','-y','-loop','1','-i',src,'-i',cpath,
-            '-filter_complex', f"[0:v]{vf}[bg];[bg][1:v]overlay=0:0:format=auto,format=yuv420p[v]",
-            '-map','[v]','-t',str(dur),'-r',str(FPS),
-            '-c:v','libx264','-preset','medium','-crf','18','-movflags','+faststart',out
+            'ffmpeg','-y','-loop','1','-i',src,'-i',cpath,'-i',os.path.join(NARR, audio_name + '.mp3'),
+            '-filter_complex', f"[0:v]{vf}[bg];[bg][1:v]overlay=0:0:format=auto,format=yuv420p[v];[2:a]{af}[a]",
+            '-map','[v]','-map','[a]','-t',str(dur),'-r',str(FPS),
+            '-c:v','libx264','-preset','medium','-crf','18','-c:a','aac','-b:a','192k','-ar','44100','-ac','2','-movflags','+faststart',out
         ]
     else:
         cmd = [
-            'ffmpeg','-y','-loop','1','-i',src,
-            '-vf', vf + ',format=yuv420p',
-            '-t',str(dur),'-r',str(FPS),
-            '-c:v','libx264','-preset','medium','-crf','18','-movflags','+faststart',out
+            'ffmpeg','-y','-loop','1','-i',src,'-i',os.path.join(NARR, audio_name + '.mp3'),
+            '-filter_complex', f"[0:v]{vf},format=yuv420p[v];[1:a]{af}[a]",
+            '-map','[v]','-map','[a]','-t',str(dur),'-r',str(FPS),
+            '-c:v','libx264','-preset','medium','-crf','18','-c:a','aac','-b:a','192k','-ar','44100','-ac','2','-movflags','+faststart',out
         ]
     run(cmd)
     return out, dur
@@ -184,27 +202,18 @@ def build_scene(name, dur, cap, zoom_end, idx):
 def main():
     make_title(); make_outro(); make_mobile_combo()
     clips = []
-    for i, (name, dur, cap, z) in enumerate(SCENES):
-        print('scene', i, name, flush=True)
-        clips.append(build_scene(name, dur, cap, z, i))
-    # crossfade chain
-    inputs = []
-    for c,_ in clips: inputs += ['-i', c]
-    filt = []
-    prev = '0:v'
-    offset = 0.0
-    for i in range(1, len(clips)):
-        offset += clips[i-1][1] - TRANS
-        label = f'v{i}'
-        filt.append(f"[{prev}][{i}:v]xfade=transition=fade:duration={TRANS}:offset={offset:.3f}[{label}]")
-        prev = label
-    total = sum(d for _,d in clips) - TRANS * (len(clips)-1)
-    filt.append(f"[{prev}]fade=t=in:st=0:d=0.5,fade=t=out:st={total-0.8:.3f}:d=0.8,format=yuv420p[v]")
-    cmd = ['ffmpeg','-y'] + inputs + ['-filter_complex',';'.join(filt),'-map','[v]',
-           '-r',str(FPS),'-c:v','libx264','-preset','slow','-crf','19','-movflags','+faststart',OUT]
-    print('encoding final...', flush=True)
-    run(cmd)
-    print('done', OUT, total)
+    for i, (name, audio_name, cap, z) in enumerate(SCENES):
+        print('scene', i, name, audio_name, flush=True)
+        clips.append(build_scene(name, audio_name, cap, z, i))
+    # concat demuxer, hard cuts keep narration aligned
+    lst = os.path.join(BUILD, 'concat.txt')
+    with open(lst, 'w') as f:
+        for c,_ in clips:
+            f.write("file '" + c.replace("'", "'\\''") + "'\n")
+    print('concat...', flush=True)
+    run(['ffmpeg','-y','-f','concat','-safe','0','-i',lst,'-c','copy','-movflags','+faststart',OUT])
+    total = sum(d for _,d in clips)
+    print('done', OUT, round(total,2), 's')
 
 if __name__ == '__main__':
     main()

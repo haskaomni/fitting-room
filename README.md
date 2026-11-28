@@ -6,7 +6,7 @@
 
 ## 演示视频
 
-`demo/fitting-room-demo.mp4`（1920×1080，约 70 秒，中文说明字幕）。素材和生成脚本见 `demo/`。
+`demo/fitting-room-demo.mp4`（1920×1080，约 86 秒，中文配音 + 说明字幕）。素材和生成脚本见 `demo/`。
 
 ## 本地运行
 

@@ -2,7 +2,7 @@
 """试衣间本地服务器：静态文件 + /api/proxy 透传。
 
 用法：
-    python3 server.py --bind 0.0.0.0 --port 8000
+    python3 server.py --bind 0.0.0.0 --port 8100
 
 代理只转发到官方图像接口或用户明确选择的自定义中转，并拒绝内网地址。
 生产环境可把同样的逻辑部署为 Cloudflare Pages Function（functions/api/proxy.js）。
@@ -214,7 +214,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--bind', default='0.0.0.0')
-    parser.add_argument('--port', type=int, default=8000)
+    parser.add_argument('--port', type=int, default=8100)
     parser.add_argument('--dir', default=DIST)
     parser.add_argument('--allow-host', action='append', default=[], help='允许 HTTP/非 443 的自定义中转 host[:port]，可重复')
     args = parser.parse_args()

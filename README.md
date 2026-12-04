@@ -13,15 +13,15 @@
 在本文件所在目录打开终端，使用项目自带的服务器（静态文件 + `/api/proxy`）：
 
 ```sh
-python3 server.py --bind 0.0.0.0 --port 8100
+python3 server.py --bind 0.0.0.0 --port 8200
 ```
 
-在浏览器打开 <http://127.0.0.1:8100>。无需安装 npm 依赖或执行构建。关闭服务时按 Ctrl+C。下次用相同浏览器和相同地址打开，可继续使用之前保存的本地衣橱（衣橱存在该地址的浏览器存储里，换端口相当于换了一份数据）。
+在浏览器打开 <http://127.0.0.1:8200>。无需安装 npm 依赖或执行构建。关闭服务时按 Ctrl+C。下次用相同浏览器和相同地址打开，可继续使用之前保存的本地衣橱（衣橱存在该地址的浏览器存储里，换端口相当于换了一份数据）。
 
 如果只需要浏览本地衣橱、不使用 AI 或不需要代理，也可以用纯静态服务器：
 
 ```sh
-python3 -m http.server 8100 --bind 0.0.0.0 --directory dist
+python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 ```
 
 纯静态服务器没有 `/api/proxy`，跨域受限的服务商需要换用 `server.py` 或部署 `functions/api/proxy.js`。

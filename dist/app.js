@@ -401,7 +401,7 @@ function slotButton(k,item){
  const b=button('',e=>{
   if(e&&e.button!==0)return;
   if(active&&item)return clearSlot(k).then(()=>toast('已清空'+slotNames[k]+'槽位'));
-  if(!item){
+  if(active&&!item){
    const recentId=state.recent?.[k],recentItem=recentId?byId(recentId):null;
    if(recentItem&&(!recentItem.status||recentItem.status==='ready')){
     slot=k;tab='items';

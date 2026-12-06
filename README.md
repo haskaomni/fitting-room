@@ -74,6 +74,8 @@ python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 
 衣橱数据、试穿记录、当前搭配和已选姿势都保存在该站点来源的浏览器 IndexedDB 内。在线站点和本地地址分别保存数据。包内含预设素材，不含个人衣橱、试穿历史或 API 密钥。
 
+在线站点 <https://nz.ai-game.com> 使用 Cloudflare Web Analytics 统计访问量：无 Cookie、不采集个人身份信息，仅在该域名下加载统计脚本，本地运行和预览域名不会上报。
+
 ## API 设置
 
 | 服务商 | 需要准备 | Base URL | 默认模型（2026-12 最新） |

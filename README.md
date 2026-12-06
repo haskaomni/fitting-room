@@ -85,6 +85,7 @@ python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 
 > 模型输入框留空即使用上表的服务商默认模型；切换服务商时会自动换成该服务商的最新默认模型。已停用的旧模型 ID（如 `gpt-image-1`、`gemini-3.1-flash-image`）会自动回退到新默认值。
 
+- 「自定义中转」默认填入示例中转 `https://vibeshell.ai/v1`，可到 [VibeShell 中转](https://vibeshell.ai/relay/) 登录后获取 API Key；直接覆盖 Base URL 即可换成自己的中转站。
 - 密钥默认保存在浏览器 localStorage，可在设置里随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。
 - 前端默认直接请求服务商接口。部分中转或官方接口不允许浏览器跨域（CORS），这时在「生成设置」勾选「通过本站 `/api/proxy` 转发」即可让请求经过本项目的服务器。豆包 Seedream 官方接口通常需要代理。
 - 本地用 `server.py` 提供代理；部署到 Cloudflare Pages 时使用 `functions/api/proxy.js`。代理只转发到官方图像接口或用户选择的自定义中转，拒绝内网地址，并带有限流。

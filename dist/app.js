@@ -36,6 +36,7 @@ const DEFAULT_POSE={id:'full_single_P017',ai:0};
 const defaultPoseState={poses:[{...DEFAULT_POSE}],style:'keep',promptLang:'en',aspect:'2:3',neutral:true};
 const defaultApi={...PoseLib.DEFAULT_API};
 const KEY_STORE='fitting-room-api-key';
+const RELAY_BASE='https://vibeshell.ai/v1',RELAY_SITE='https://vibeshell.ai/relay/';
 function getStoredKey(){try{return localStorage.getItem(KEY_STORE)||''}catch(e){return ''}}
 function setStoredKey(v){try{if(v)localStorage.setItem(KEY_STORE,v);else localStorage.removeItem(KEY_STORE)}catch(e){}}
 let state={items:[],myPoses:[],history:[],map:{...defaultMap},recent:{},name:'白衬衫日常',extra:'',...defaultPoseState,api:{...defaultApi}},db,tab='pose',slot='top',busy=false,key='',dialogNo=0;
@@ -734,6 +735,10 @@ function settings(){
  const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);apiGrid.append(dl);
  const base=fieldGroup(apiGrid,'Base URL',input('text',api.base),'span-2');
  const baseHint=el('p','','settings-hint');base.closest('.field').append(baseHint);
+ const relayHint=el('p','','settings-hint');
+ const relayLink=el('a','VibeShell 中转',undefined);relayLink.href=RELAY_SITE;relayLink.target='_blank';relayLink.rel='noopener noreferrer';
+ relayHint.append('默认填入 VibeShell 示例中转，可直接替换为自己的地址；没有 Key 可到 ',relayLink,' 登录后获取。');
+ base.closest('.field').append(relayHint);
  const keyBox=el('div',undefined,'field span-2');
  const keyLabel=el('label','API Key');const k=input('password',key||state.apiKey||getStoredKey());k.autocomplete='off';k.id=uid();keyLabel.htmlFor=k.id;
  const show=button('显示',()=>{k.type=k.type==='password'?'text':'password';show.textContent=k.type==='password'?'显示':'隐藏'},'key-show');
@@ -757,8 +762,11 @@ function settings(){
   const P=PoseLib.PROV[prov.value]||PoseLib.PROV.openai,isCustom=prov.value==='custom';
   base.disabled=!isCustom;
   if(!isCustom)base.value=P.base||'';
-  base.placeholder=isCustom?'https://你的中转地址/v1':(P.base||'');
-  baseHint.textContent=isCustom?'填写中转地址，例如 https://example.com/v1。':'使用 '+P.name+' 官方地址，不可修改；需要中转请选择「自定义中转」。';
+  else if(!base.value.trim())base.value=RELAY_BASE;
+  base.placeholder=isCustom?RELAY_BASE:(P.base||'');
+  baseHint.hidden=isCustom;
+  baseHint.textContent='使用 '+P.name+' 官方地址，不可修改；需要中转请选择「自定义中转」。';
+  relayHint.hidden=!isCustom;
   model.placeholder=P.model;
   dl.replaceChildren(...P.models.map(m=>{const o=el('option');o.value=m;return o}));
   proto.disabled=!isCustom;

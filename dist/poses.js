@@ -8,20 +8,20 @@
 
   const PROV = {
     openai: {
-      name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-image-1',
-      models: ['gpt-image-1', 'gpt-image-1-mini', 'gpt-image-2', 'dall-e-2']
+      name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-image-2.6-sunburst',
+      models: ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2', 'gpt-image-1.5', 'gpt-image-1-mini', 'chatgpt-image-latest']
     },
     gemini: {
-      name: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash-image',
-      models: ['gemini-2.5-flash-image', 'gemini-3-pro-image-preview', 'gemini-3.1-flash-image']
+      name: 'Gemini', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-nano-banana-2.1',
+      models: ['gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image']
     },
     seedream: {
-      name: '豆包 Seedream', base: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-seedream-4-0-250828',
-      models: ['doubao-seedream-4-0-250828', 'doubao-seedream-4-5-251128', 'doubao-seedream-5-0-flash-260915']
+      name: '豆包 Seedream', base: 'https://ark.cn-beijing.volces.com/api/v3', model: 'doubao-seedream-5-5-261028',
+      models: ['doubao-seedream-5-5-261028', 'doubao-seedream-5-0-pro-260628', 'doubao-seedream-5-0-flash-260915', 'doubao-seedream-4-0-260415']
     },
     custom: {
-      name: '自定义中转', base: '', model: 'gpt-image-1',
-      models: ['gpt-image-1', 'gpt-image-2', 'gemini-2.5-flash-image', 'flux-kontext-pro', 'qwen-image-edit', 'doubao-seedream-4-0-250828']
+      name: '自定义中转', base: '', model: 'gpt-image-2.6-sunburst',
+      models: ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image', 'doubao-seedream-5-5-261028', 'flux-kontext-pro', 'qwen-image-edit']
     }
   };
 
@@ -301,7 +301,9 @@
     };
 
     if (P === 'seedream') {
-      const ex = { size: SD[aspect] || SD.auto, response_format: 'b64_json', watermark: false, sequential_image_generation: 'disabled' };
+      const ex = { size: SD[aspect] || SD.auto, response_format: 'b64_json', watermark: false };
+      // 4.x 用 sequential_image_generation 关闭组图；5.x 不支持该参数，传了反而可能报错
+      if (/^doubao-seedream-4/.test(m)) ex.sequential_image_generation = 'disabled';
       try { return { blob: await jsonGen(true, ex), warn }; }
       catch (e) {
         if (!e.safe && e.status === 400 && /image|参考/i.test(e.message)) {

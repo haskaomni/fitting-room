@@ -1017,7 +1017,9 @@ window.addEventListener('beforeunload',e=>{const busy=state.items.some(i=>i.stat
   if(!Array.isArray(state.myPoses))state.myPoses=[];
   if(!state.recent||typeof state.recent!=='object')state.recent={};
   PoseLib.setCustom(state.myPoses);
-  if(!PoseLib.PROV[state.api.prov])state.api.prov='openai';
+  if(!PoseLib.PROV[state.api.prov])state.api.prov='custom';
+  const retiredModels=['gpt-image-1','gemini-3.1-flash-image','gemini-3.1-flash-image-preview'];
+  if(retiredModels.includes((state.api.model||'').trim()))state.api.model='';
   if(!Array.isArray(state.poses)||!state.poses.length||!PoseLib.get(state.poses[0].id))state.poses=[{...DEFAULT_POSE}];else state.poses=[state.poses[0]];
   state.items.forEach(x=>{if(x.status==='processing'){x.status='error';x.error='上次预处理未完成，请重试'}if(x.origin==='我的单品')x.origin='我的'});
   state.myPoses.forEach(p=>{if(p.status==='processing'){p.status='error';p.error='上次生成未完成，请重试'}});

@@ -76,12 +76,14 @@ python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 
 ## API 设置
 
-| 服务商 | 需要准备 | Base URL | 默认模型 |
+| 服务商 | 需要准备 | Base URL | 默认模型（2026-12 最新） |
 | --- | --- | --- | --- |
-| 自定义中转（默认） | Base URL + Key + 模型名 | 自己填写 | 自填 |
-| OpenAI | API Key | 官方地址，不可编辑 | `gpt-image-1` |
-| Gemini | Google AI Studio 的 API Key | 官方地址，不可编辑 | `gemini-2.5-flash-image` |
-| 豆包 Seedream | 火山方舟 API Key | 官方地址，不可编辑 | `doubao-seedream-4-0-250828` |
+| 自定义中转（默认） | Base URL + Key + 模型名 | 自己填写 | `gpt-image-2.6-sunburst` |
+| OpenAI | API Key | 官方地址，不可编辑 | `gpt-image-2.6-sunburst`（编辑向，另有 `-flare` 快速版） |
+| Gemini | Google AI Studio 的 API Key | 官方地址，不可编辑 | `gemini-nano-banana-2.1`（Nano Banana 2.1） |
+| 豆包 Seedream | 火山方舟 API Key | 官方地址，不可编辑 | `doubao-seedream-5-5-261028` |
+
+> 模型输入框留空即使用上表的服务商默认模型；切换服务商时会自动换成该服务商的最新默认模型。已停用的旧模型 ID（如 `gpt-image-1`、`gemini-3.1-flash-image`）会自动回退到新默认值。
 
 - 密钥默认保存在浏览器 localStorage，可在设置里随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。
 - 前端默认直接请求服务商接口。部分中转或官方接口不允许浏览器跨域（CORS），这时在「生成设置」勾选「通过本站 `/api/proxy` 转发」即可让请求经过本项目的服务器。豆包 Seedream 官方接口通常需要代理。

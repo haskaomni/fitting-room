@@ -732,7 +732,8 @@ function settings(){
  const prov=fieldGroup(apiGrid,'服务商',select(Object.entries(PoseLib.PROV).map(([k,v])=>[k,v.name]),api.prov));
  const model=fieldGroup(apiGrid,'模型',input('text',api.model));
  const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);apiGrid.append(dl);
- const base=fieldGroup(apiGrid,'Base URL（留空使用官方地址）',input('text',api.base),'span-2');
+ const base=fieldGroup(apiGrid,'Base URL',input('text',api.base),'span-2');
+ const baseHint=el('p','','settings-hint');base.closest('.field').append(baseHint);
  const keyBox=el('div',undefined,'field span-2');
  const keyLabel=el('label','API Key');const k=input('password',key||state.apiKey||getStoredKey());k.autocomplete='off';k.id=uid();keyLabel.htmlFor=k.id;
  const show=button('显示',()=>{k.type=k.type==='password'?'text':'password';show.textContent=k.type==='password'?'显示':'隐藏'},'key-show');
@@ -751,9 +752,23 @@ function settings(){
  const msg=el('div','','notice');msg.setAttribute('role','status');
  const apiActions=el('div',undefined,'settings-actions');
  apiSec.append(apiActions,msg);
- function sync(){const P=PoseLib.PROV[prov.value]||PoseLib.PROV.openai;base.placeholder=P.base||'https://你的中转地址/v1';model.placeholder=P.model;dl.replaceChildren(...P.models.map(m=>{const o=el('option');o.value=m;return o}));proto.disabled=prov.value!=='custom';fieldName.disabled=!(prov.value==='custom'&&proto.value==='edits');if(prov.value==='seedream')proxy.checked=true}
+ function baseValue(){return prov.value==='custom'?base.value.trim():''}
+ function sync(){
+  const P=PoseLib.PROV[prov.value]||PoseLib.PROV.openai,isCustom=prov.value==='custom';
+  base.disabled=!isCustom;
+  if(!isCustom)base.value=P.base||'';
+  base.placeholder=isCustom?'https://你的中转地址/v1':(P.base||'');
+  baseHint.textContent=isCustom?'填写中转地址，例如 https://example.com/v1。':'使用 '+P.name+' 官方地址，不可修改；需要中转请选择「自定义中转」。';
+  model.placeholder=P.model;
+  dl.replaceChildren(...P.models.map(m=>{const o=el('option');o.value=m;return o}));
+  proto.disabled=!isCustom;
+  fieldName.disabled=!(isCustom&&proto.value==='edits');
+  proto.closest('.field').hidden=!isCustom;
+  fieldName.closest('.field').hidden=!isCustom;
+  if(prov.value==='seedream')proxy.checked=true;
+ }
  prov.onchange=()=>{base.value='';model.value='';sync()};proto.onchange=sync;sync();
- apiActions.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
+ apiActions.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:baseValue(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
  apiActions.append(button('清除密钥',async()=>{k.value='';setStoredKey('');await change(s=>{delete s.apiKey});key='';msg.className='notice good';msg.textContent='已清除密钥'}));
  const backup=el('section',undefined,'settings-section');
  backup.append(el('p','导出或导入本机的全部数据，包括单品图片、自定义姿势、试穿记录、当前搭配和生成设置；不包含 API Key。','muted'));
@@ -786,7 +801,7 @@ function settings(){
  body.append(tabs,apiSec,backup);
  const submitMark=body.children.length;
  submit(body,'应用设置',async()=>{
-  const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
+  const nextApi={prov:prov.value,base:baseValue(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
   if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');
   const kk=k.value.trim();
   if(rem.checked&&kk)setStoredKey(kk);else setStoredKey('');

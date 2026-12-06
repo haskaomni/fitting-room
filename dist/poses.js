@@ -60,7 +60,7 @@
   const AR = { auto: null, '2:3': '1024x1536', '3:4': '1024x1536', '9:16': '1024x1536', '1:1': '1024x1024', '4:3': '1536x1024', '16:9': '1536x1024' };
   const SD = { auto: '1728x2304', '2:3': '1664x2496', '3:4': '1728x2304', '9:16': '1440x2560', '1:1': '2048x2048', '4:3': '2304x1728', '16:9': '2560x1440' };
 
-  const DEFAULT_API = { prov: 'openai', base: '', model: '', proto: 'edits', field: 'image[]', proxy: false };
+  const DEFAULT_API = { prov: 'custom', base: '', model: '', proto: 'edits', field: 'image[]', proxy: false };
 
   // ---------- 姿势数据 ----------
   let meta = null;

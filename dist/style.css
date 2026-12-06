@@ -259,3 +259,4 @@ dialog.settings-dialog{width:min(780px,94vw);padding:24px 26px}
 .settings-tab:hover{background:transparent;border-bottom-color:#d9c3c8;color:#562e38}
 .settings-tab.active{border-bottom-color:#8c5c68;color:#562e38}
 .settings-pane{border-top:0;margin-top:0;padding-top:0}
+.settings-dialog input:disabled,.settings-dialog select:disabled{background:#f5f2ef;border-color:#e4ded9;color:#8a837d;cursor:not-allowed;opacity:1}

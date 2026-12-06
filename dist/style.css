@@ -300,3 +300,23 @@ dialog.settings-dialog{width:min(780px,94vw);max-height:calc(100dvh - 24px);padd
    extension popups (1Password etc.) render above it and remain clickable. */
 #modal{position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:91;max-height:calc(100dvh - 24px)}
 .modal-backdrop{position:fixed;inset:0;z-index:90;background:#221d1b65}
+
+/* Add-item / add-pose dialogs: upload on the left, fields on the right */
+dialog.upload-dialog{width:min(760px,94vw);max-height:calc(100dvh - 24px);padding:20px 24px}
+.upload-grid{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:16px 22px;align-items:start}
+.upload-media,.upload-form{min-width:0}
+.upload-media>label{margin-top:0}
+.upload-media .paste-button{margin:8px 0 0;align-self:flex-start}
+.upload-media>p.muted{font-size:12px;margin-top:6px}
+.upload-preview{margin-top:8px;min-height:150px;display:grid;place-items:center;background:#f8f6f3;border:1px dashed #ddd5cf;border-radius:10px;padding:8px}
+.upload-preview .add-preview{margin:0;max-height:220px}
+.upload-preview-empty{font-size:12px;color:#8a837d;text-align:center}
+.upload-form>label:first-child{margin-top:0}
+.upload-form>p.muted{font-size:12px;line-height:1.5;margin-top:8px}
+@media(max-width:640px){
+ dialog.upload-dialog{padding:16px}
+ .upload-grid{grid-template-columns:1fr;gap:8px}
+ .upload-media .paste-button{margin-top:6px}
+ .upload-preview{min-height:0;margin-top:6px}
+ .upload-preview .add-preview{max-height:150px}
+}

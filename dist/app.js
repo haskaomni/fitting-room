@@ -549,7 +549,10 @@ function extraPlaceholder(slot){
 }
 function addForm(initial){
  const target=slot,body=modal('添加单品 · '+slotNames[target]);
- const file=filePicker(body,'从文件选择图片');
+ $('#modal').classList.add('upload-dialog');
+ const grid=el('div',undefined,'upload-grid'),media=el('div',undefined,'upload-media'),form=el('div',undefined,'upload-form');
+ grid.append(media,form);body.append(grid);
+ const file=fileField(media,'从文件选择图片','image/*');
  const paste=button('从剪贴板粘贴',async()=>{
   if(!navigator.clipboard?.read){status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片。';return}
   try{
@@ -562,28 +565,28 @@ function addForm(initial){
   }catch{status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片，或选择图片文件。'}
  },'paste-button');
  const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
- const preview=el('div'),name=field(body,'单品名称',input());
- const lengthSel=PoseLib.lengthsFor(target)?field(body,'长度',select([['','未指定'],...PoseLib.lengthsFor(target).map(([k,zh])=>[k,zh])],'')):null;
- const extra=field(body,'补充要求（可选）',textarea());
+ const preview=el('div',undefined,'upload-preview');
+ const emptyPreview=()=>preview.replaceChildren(el('p','载入图片后在这里预览','upload-preview-empty'));
+ emptyPreview();
+ media.append(paste,status,preview);
+ const name=field(form,'单品名称',input());
+ const lengthSel=PoseLib.lengthsFor(target)?field(form,'长度',select([['','未指定'],...PoseLib.lengthsFor(target).map(([k,zh])=>[k,zh])],'')):null;
+ const extra=field(form,'补充要求（可选）',textarea());
  extra.maxLength=300;extra.placeholder=extraPlaceholder(target);
- body.append(el('p','补充要求会写入 AI 预处理提示词，用来调整颜色、款式、背景等；留空则按标准流程处理。','muted'));
- body.append(el('p','保存后会进行 AI 预处理：去除人物与背景、平整衣物、统一为 1024×1024 正方形；处理完成前不能选用。','muted'));
- body.insertBefore(paste,name.previousElementSibling);
- body.insertBefore(status,name.previousElementSibling);
- body.insertBefore(preview,name.previousElementSibling);
+ form.append(el('p','补充要求会写入 AI 预处理提示词；保存后自动去除人物与背景、平整衣物并输出 1024×1024 正方形，处理完成前不能选用。','muted'));
  let photo='',seq=0,autoName='';
  function receive(blob){
-  const batch=++seq;photo='';preview.replaceChildren();save.disabled=true;
+  const batch=++seq;photo='';emptyPreview();save.disabled=true;
   if(!blob)return;
   status.textContent='正在读取图片…';
   readPhoto(blob).then(src=>{
    if(batch!==seq)return;
-   photo=src;preview.append(pic(src,'待添加的单品','preview add-preview'));
+   photo=src;preview.replaceChildren(pic(src,'待添加的单品','preview add-preview'));
    if(!name.value.trim()||name.value===autoName){
     autoName=slotNames[target];name.value=autoName;
    }
    save.disabled=false;status.textContent='已载入图片，保存后会进行 AI 预处理。';
-  }).catch(e=>{if(batch===seq)status.textContent=e.message});
+  }).catch(e=>{if(batch===seq){status.textContent=e.message;emptyPreview()}});
  }
  $('#modal').onpaste=e=>{
   const blob=pastedImage(e.clipboardData);
@@ -605,7 +608,10 @@ function addForm(initial){
 }
 function addPoseForm(initial){
  const body=modal('添加自定义姿势');
- const file=filePicker(body,'从文件选择图片');
+ $('#modal').classList.add('upload-dialog');
+ const grid=el('div',undefined,'upload-grid'),media=el('div',undefined,'upload-media'),form=el('div',undefined,'upload-form');
+ grid.append(media,form);body.append(grid);
+ const file=fileField(media,'从文件选择图片','image/*');
  const paste=button('从剪贴板粘贴',async()=>{
   if(!navigator.clipboard?.read){status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片。';return}
   try{
@@ -618,25 +624,26 @@ function addPoseForm(initial){
   }catch{status.textContent='请在此窗口按 ⌘V 或 Ctrl+V 粘贴图片，或选择图片文件。'}
  },'paste-button');
  const status=el('p','也可以直接按 ⌘V 或 Ctrl+V 粘贴图片。','muted');status.setAttribute('role','status');
- const preview=el('div'),name=field(body,'姿势名称',input());
- const cat=field(body,'构图',select([['全身','全身'],['上半身','上半身']],'全身'));
- const extra=field(body,'补充要求（可选）',textarea());
+ const preview=el('div',undefined,'upload-preview');
+ const emptyPreview=()=>preview.replaceChildren(el('p','载入图片后在这里预览','upload-preview-empty'));
+ emptyPreview();
+ media.append(paste,status,preview);
+ const name=field(form,'姿势名称',input());
+ const cat=field(form,'构图',select([['全身','全身'],['上半身','上半身']],'全身'));
+ const extra=field(form,'补充要求（可选）',textarea());
  extra.maxLength=300;extra.placeholder='例如：侧身站立、双手插腰、一条腿向前。';
- body.append(el('p','请上传单人、姿势清晰的照片。保存后会生成 5 个角度（正面、俯拍、仰拍、侧面、斜侧）的黑白人体结构线稿：关节圆圈、中轴线、轮廓线，面部留白。半身照会自动补齐统一的站姿，避免各角度下肢不一致。处理完成前不能选用。','muted'));
- body.insertBefore(paste,name.previousElementSibling);
- body.insertBefore(status,name.previousElementSibling);
- body.insertBefore(preview,name.previousElementSibling);
+ form.append(el('p','请上传单人、姿势清晰的照片。保存后会生成 5 个角度（正面、俯拍、仰拍、侧面、斜侧）的黑白人体结构线稿，面部留白；半身照会自动补齐统一站姿，处理完成前不能选用。','muted'));
  let photo='',seq=0,autoName='';
  function receive(blob){
-  const batch=++seq;photo='';preview.replaceChildren();save.disabled=true;
+  const batch=++seq;photo='';emptyPreview();save.disabled=true;
   if(!blob)return;
   status.textContent='正在读取图片…';
   readPhoto(blob).then(src=>{
    if(batch!==seq)return;
-   photo=src;preview.append(pic(src,'待添加的姿势','preview add-preview'));
+   photo=src;preview.replaceChildren(pic(src,'待添加的姿势','preview add-preview'));
    if(!name.value.trim()||name.value===autoName){autoName='我的姿势';name.value=autoName}
    save.disabled=false;status.textContent='已载入图片，保存后会生成姿势线稿。';
-  }).catch(e=>{if(batch===seq)status.textContent=e.message});
+  }).catch(e=>{if(batch===seq){status.textContent=e.message;emptyPreview()}});
  }
  $('#modal').onpaste=e=>{
   const blob=pastedImage(e.clipboardData);

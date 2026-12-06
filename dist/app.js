@@ -466,11 +466,16 @@ async function render(){
  }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',failed=h.status==='error',sub=done?h.mode:(h.status==='running'?'生成中…':failed?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done)b.prepend(pic(h.result,h.name));else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(failed?' bad':'')))}box.append(b);if(failed){const reason=h.error||'未知原因';const badge=button('!',e=>{e.stopPropagation();toast('生成失败：'+reason)},'fail-badge');badge.title='生成失败：'+reason;badge.setAttribute('aria-label','生成失败：'+reason);badge.onmouseenter=()=>showTip(badge,'生成失败：'+reason);badge.onfocus=()=>showTip(badge,'生成失败：'+reason);badge.onmouseleave=hideTip;badge.onblur=hideTip;box.append(badge,button('重新加载',()=>loadHistoryLook(h),'retry-btn'));const del=button('',()=>deleteHistory(h.id),'delete-btn');del.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>';del.title='删除记录';del.setAttribute('aria-label','删除试穿记录 '+h.name);box.append(del)}cell.classList.add('history-cell');cell.append(box);cell.addEventListener('contextmenu',e=>{e.preventDefault();showHistoryMenu(e.clientX,e.clientY,h)});grid.append(cell)}}}
  if(keepScroll)p.scrollTop=panelScroll;else p.scrollTop=0;lastRenderedTab=tab;
 }
-function modal(title){dialogNo++;const d=$('#modal');$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
+function modal(title){dialogNo++;const d=$('#modal');d.className='';$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
 function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}
 $('#close').onclick=closeModal;$('#modal').oncancel=e=>{if(busy)e.preventDefault();else dialogNo++};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(d.id==='modal')closeModal();else d.close()}}));
 function field(body,label,node){const l=el('label',label);node.id=uid();l.htmlFor=node.id;body.append(l,node);return node}
+function fieldGroup(parent,label,node,cls){
+ const box=el('div',undefined,'field'+(cls?' '+cls:''));
+ const l=el('label',label);node.id=uid();l.htmlFor=node.id;
+ box.append(l,node);parent.append(box);return node;
+}
 function input(type='text',value=''){const i=el('input');i.type=type;i.value=value;return i}
 function textarea(value=''){const t=el('textarea');t.value=value;t.rows=2;return t}
 function select(opts,value){const s=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;s.append(o)}s.value=value;return s}
@@ -719,36 +724,67 @@ async function clearAllData(){
 }
 function settings(){
  const body=modal('生成设置');
- body.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器（localStorage），可随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。','muted'));
+ $('#modal').classList.add('settings-dialog');
  const api={...defaultApi,...(state.api||{})};
- const prov=field(body,'服务商',select(Object.entries(PoseLib.PROV).map(([k,v])=>[k,v.name]),api.prov));
- const base=field(body,'Base URL（留空使用官方地址）',input('text',api.base));
+ const apiSec=el('section',undefined,'settings-section');
+ apiSec.append(el('p','使用自己的图像生成服务。密钥默认保存在本机浏览器，可随时清除。','muted'));
+ const apiGrid=el('div',undefined,'settings-grid');
+ const prov=fieldGroup(apiGrid,'服务商',select(Object.entries(PoseLib.PROV).map(([k,v])=>[k,v.name]),api.prov));
+ const model=fieldGroup(apiGrid,'模型',input('text',api.model));
+ const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);apiGrid.append(dl);
+ const base=fieldGroup(apiGrid,'Base URL（留空使用官方地址）',input('text',api.base),'span-2');
+ const keyBox=el('div',undefined,'field span-2');
  const keyLabel=el('label','API Key');const k=input('password',key||state.apiKey||getStoredKey());k.autocomplete='off';k.id=uid();keyLabel.htmlFor=k.id;
  const show=button('显示',()=>{k.type=k.type==='password'?'text':'password';show.textContent=k.type==='password'?'显示':'隐藏'},'key-show');
- const keyRow=el('div',undefined,'key-row');keyRow.append(k,show);body.append(keyLabel,keyRow);
- const model=field(body,'模型',input('text',api.model));
- const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);body.append(dl);
- const proto=field(body,'接口协议（自定义中转）',select([['edits','images/edits（multipart）'],['json','images/generations（JSON 多图）']],api.proto));
- const fieldName=field(body,'图片字段名（自定义 edits）',select([['image[]','image[]'],['image','image']],api.field));
- const proxyLabel=el('label',undefined,'check-row');const proxy=el('input');proxy.type='checkbox';proxy.checked=!!api.proxy;proxyLabel.append(proxy,el('span','通过本站 /api/proxy 转发（解决 CORS）'));body.append(proxyLabel,el('p','代理需要服务端支持：本地用 server.py，Cloudflare Pages 用 functions/api/proxy.js。','muted'));
- const remLabel=el('label',undefined,'check-row');const rem=el('input');rem.type='checkbox';rem.checked=true;remLabel.append(rem,el('span','在本机保存密钥（localStorage）'));body.append(remLabel);
- const msg=el('div','','notice');msg.setAttribute('role','status');body.append(msg);
- const row=el('div',undefined,'actions');
+ const keyRow=el('div',undefined,'key-row');keyRow.append(k,show);keyBox.append(keyLabel,keyRow);apiGrid.append(keyBox);
+ const proto=fieldGroup(apiGrid,'接口协议（自定义中转）',select([['edits','images/edits（multipart）'],['json','images/generations（JSON 多图）']],api.proto));
+ const fieldName=fieldGroup(apiGrid,'图片字段名（自定义 edits）',select([['image[]','image[]'],['image','image']],api.field));
+ apiSec.append(apiGrid);
+ const opts=el('div',undefined,'settings-options');
+ const proxyOpt=el('div',undefined,'settings-opt');
+ const proxyLabel=el('label',undefined,'check-row');const proxy=el('input');proxy.type='checkbox';proxy.checked=!!api.proxy;proxyLabel.append(proxy,el('span','通过本站 /api/proxy 转发（解决 CORS）'));
+ proxyOpt.append(proxyLabel,el('p','代理需要服务端支持：本地用 server.py，Cloudflare Pages 用 functions/api/proxy.js。','settings-hint'));
+ const remOpt=el('div',undefined,'settings-opt');
+ const remLabel=el('label',undefined,'check-row');const rem=el('input');rem.type='checkbox';rem.checked=true;remLabel.append(rem,el('span','在本机保存密钥（localStorage）'));
+ remOpt.append(remLabel,el('p','取消勾选则只在本次页面会话中使用。','settings-hint'));
+ opts.append(proxyOpt,remOpt);apiSec.append(opts);
+ const msg=el('div','','notice');msg.setAttribute('role','status');
+ const apiActions=el('div',undefined,'settings-actions');
+ apiSec.append(apiActions,msg);
  function sync(){const P=PoseLib.PROV[prov.value]||PoseLib.PROV.openai;base.placeholder=P.base||'https://你的中转地址/v1';model.placeholder=P.model;dl.replaceChildren(...P.models.map(m=>{const o=el('option');o.value=m;return o}));proto.disabled=prov.value!=='custom';fieldName.disabled=!(prov.value==='custom'&&proto.value==='edits');if(prov.value==='seedream')proxy.checked=true}
  prov.onchange=()=>{base.value='';model.value='';sync()};proto.onchange=sync;sync();
- row.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
- row.append(button('清除密钥',async()=>{k.value='';setStoredKey('');await change(s=>{delete s.apiKey});key='';msg.className='notice good';msg.textContent='已清除密钥'}));
- body.append(row);
- const backup=el('div',undefined,'backup-box');
- backup.append(el('b','衣橱数据备份'),el('p','导出/导入整个站点的本地数据，包括单品图片、自定义姿势、试穿记录、当前搭配和生成设置；不包含 API Key。建议定期导出备份。','muted'));
- const backupActions=el('div',undefined,'actions');
- const exportBtn=button('导出全部数据',()=>exportAllData(exportBtn));backupActions.append(exportBtn);
- const importInput=fileField(backup,'导入备份文件','application/json,.json');
+ apiActions.append(button('测试连接',async()=>{msg.className='notice';msg.textContent='正在连接…';try{msg.textContent=await PoseLib.testConnection({prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},k.value.trim());msg.className='notice good'}catch(e){msg.textContent=PoseLib.nice(e);msg.className='notice'}}));
+ apiActions.append(button('清除密钥',async()=>{k.value='';setStoredKey('');await change(s=>{delete s.apiKey});key='';msg.className='notice good';msg.textContent='已清除密钥'}));
+ const backup=el('section',undefined,'settings-section');
+ backup.append(el('p','导出或导入本机的全部数据，包括单品图片、自定义姿势、试穿记录、当前搭配和生成设置；不包含 API Key。','muted'));
+ const backupGrid=el('div',undefined,'settings-backup-grid');
+ const exportCard=el('div',undefined,'settings-card');
+ exportCard.append(el('b','导出备份'),el('p','生成一个 JSON 文件，建议定期保存。','settings-hint'));
+ const exportBtn=button('导出全部数据',()=>exportAllData(exportBtn),'wide');exportCard.append(exportBtn);
+ const importCard=el('div',undefined,'settings-card');
+ importCard.append(el('b','导入备份'),el('p','用备份文件覆盖当前浏览器的全部数据。','settings-hint'));
+ const importInput=fileField(importCard,'选择备份文件','application/json,.json');
  const backupStatus=el('p','','muted');backupStatus.setAttribute('role','status');
  importInput.onchange=()=>{const f=importInput.files[0];importInput.value='';if(f)importAllData(f,backupStatus)};
- const clearRow=el('div',undefined,'actions danger-row');
+ backupGrid.append(exportCard,importCard);
+ const danger=el('div',undefined,'settings-danger');
+ const clearRow=el('div',undefined,'actions');
  clearRow.append(button('清除全部数据',()=>clearAllData(),'danger'));
- backup.append(backupActions,backupStatus,clearRow,el('p','清除后不可恢复：衣橱、自定义姿势、试穿记录、当前搭配、生成设置和 API Key 都会被删除。','muted'));body.append(backup);
+ danger.append(el('b','危险操作'),el('p','清除后不可恢复：衣橱、自定义姿势、试穿记录、当前搭配、生成设置和 API Key 都会被删除。','settings-hint'),clearRow);
+ backup.append(backupGrid,backupStatus,danger);
+ backup.hidden=true;
+ apiSec.classList.add('settings-pane');backup.classList.add('settings-pane');
+ const tabs=el('div',undefined,'settings-tabs');
+ const tabApi=button('API 服务',()=>showPane(true),'settings-tab active');
+ const tabData=button('数据备份',()=>showPane(false),'settings-tab');
+ tabs.append(tabApi,tabData);
+ function showPane(apiOn){
+  apiSec.hidden=!apiOn;backup.hidden=apiOn;
+  tabApi.classList.toggle('active',apiOn);tabData.classList.toggle('active',!apiOn);
+  $('#modal').scrollTop=0;
+ }
+ body.append(tabs,apiSec,backup);
+ const submitMark=body.children.length;
  submit(body,'应用设置',async()=>{
   const nextApi={prov:prov.value,base:base.value.trim(),model:model.value.trim(),proto:proto.value,field:fieldName.value,proxy:proxy.checked};
   if(nextApi.prov==='custom'&&!nextApi.base)throw Error('自定义中转需要填写 Base URL。');
@@ -758,6 +794,7 @@ function settings(){
   key=kk;
   finish(kk?'API 设置已保存':'已保存设置（未填写密钥）');
  });
+ [...body.children].slice(submitMark).forEach(n=>apiSec.append(n));
 }
 async function aiGenerate(sources,prompt,opts={}){
  const k=key||state.apiKey||getStoredKey();

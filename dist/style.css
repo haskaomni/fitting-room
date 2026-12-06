@@ -221,3 +221,41 @@ input[type=file]:hover::-webkit-file-upload-button{border-color:#a36a78;backgrou
 .backup-box .danger-row{margin-top:14px;padding-top:12px;border-top:1px solid #f0d9dd}
 .backup-box .danger{color:#8b394f;border-color:#d8b4bb}
 .backup-box .danger:hover{background:#fbf1f2;border-color:#b77d89}
+
+/* Generation settings dialog: wider, grouped, less dense */
+dialog.settings-dialog{width:min(780px,94vw);padding:24px 26px}
+.settings-section{border-top:1px solid #ece7e2;padding-top:16px;margin-top:18px}
+.settings-section:first-child{border-top:0;padding-top:0;margin-top:0}
+.settings-section h3{font-size:16px}
+.settings-section>p.muted{font-size:13px;margin-top:3px}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:4px}
+.settings-grid .field{min-width:0}
+.settings-grid .span-2{grid-column:1/-1}
+.settings-grid label{margin:12px 0 5px}
+.settings-options{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;margin-top:16px}
+.settings-opt{min-width:0}
+.settings-opt .check-row{margin:0}
+.settings-hint{font-size:12px;line-height:1.45;color:#756f69;margin-top:4px}
+.settings-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.settings-section>.notice{margin-top:10px}
+.settings-backup-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.settings-card{border:1px solid #e9e3de;border-radius:12px;padding:12px;background:#fcfbfa;display:flex;flex-direction:column}
+.settings-card>p{margin-bottom:10px}
+.settings-card b{font-size:14px}
+.settings-card label{margin:6px 0;font-size:13px}
+.settings-card .file-picker{margin:0}
+.settings-card .wide{margin-top:auto}
+.settings-danger{margin-top:16px;border:1px solid #f0d9dd;background:#fdf8f8;border-radius:12px;padding:12px}
+.settings-danger b{font-size:14px;color:#7c3345}
+.settings-danger .actions{margin-top:10px}
+.settings-dialog .submit-actions{background:#fff;border-top:1px solid #ece7e2;padding:12px 0 2px;margin-top:18px}
+@media(max-width:640px){
+ dialog.settings-dialog{padding:18px 16px}
+ .settings-grid,.settings-options,.settings-backup-grid{grid-template-columns:1fr}
+ .settings-dialog #dialog-body .submit-actions{position:static;border-top:0;padding:0;margin-top:18px}
+}
+.settings-tabs{display:flex;gap:22px;border-bottom:1px solid #e9e3de;margin:0 0 14px}
+.settings-tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:6px 2px 9px;margin-bottom:-1px;color:#777;font-size:15px;font-weight:600}
+.settings-tab:hover{background:transparent;border-bottom-color:#d9c3c8;color:#562e38}
+.settings-tab.active{border-bottom-color:#8c5c68;color:#562e38}
+.settings-pane{border-top:0;margin-top:0;padding-top:0}

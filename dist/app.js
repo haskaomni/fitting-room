@@ -467,9 +467,37 @@ async function render(){
  }else{p.append(row(el('h3','试穿记录'),el('small',state.history.length+' 次')));if(!state.history.length)p.append(el('p','试穿后，你可以在这里找回效果图和当时的单品。','empty'));else{p.append(grid);for(const h of state.history){const done=!h.status||h.status==='done',failed=h.status==='error',sub=done?h.mode:(h.status==='running'?'生成中…':failed?'生成失败':'排队中…');const cell=el('div',undefined,'item-cell'),box=el('div',undefined,'item-card-box'),b=card(h.name,h.mode,false,()=>{if(done)openHistoryGallery(h.id)});b.title=done?'点击查看大图':sub;if(done)b.prepend(pic(h.result,h.name));else{b.disabled=true;b.prepend(el('div',sub,'card-placeholder'+(failed?' bad':'')))}box.append(b);if(failed){const reason=h.error||'未知原因';const badge=button('!',e=>{e.stopPropagation();toast('生成失败：'+reason)},'fail-badge');badge.title='生成失败：'+reason;badge.setAttribute('aria-label','生成失败：'+reason);badge.onmouseenter=()=>showTip(badge,'生成失败：'+reason);badge.onfocus=()=>showTip(badge,'生成失败：'+reason);badge.onmouseleave=hideTip;badge.onblur=hideTip;box.append(badge,button('重新加载',()=>loadHistoryLook(h),'retry-btn'));const del=button('',()=>deleteHistory(h.id),'delete-btn');del.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>';del.title='删除记录';del.setAttribute('aria-label','删除试穿记录 '+h.name);box.append(del)}cell.classList.add('history-cell');cell.append(box);cell.addEventListener('contextmenu',e=>{e.preventDefault();showHistoryMenu(e.clientX,e.clientY,h)});grid.append(cell)}}}
  if(keepScroll)p.scrollTop=panelScroll;else p.scrollTop=0;lastRenderedTab=tab;
 }
-function modal(title){dialogNo++;const d=$('#modal');d.className='';$('#dialog-title').textContent=title;const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();if(!d.open)d.showModal();return body}
-function closeModal(){if(!busy){dialogNo++;$('#modal').close()}}
+const modalEl=$('#modal'),modalBackdrop=$('#modal-backdrop');
+const NO_FILL_ATTRS={'data-1p-ignore':'true','data-lpignore':'true','data-bwignore':'true','data-form-type':'other'};
+function markNoFillFields(root){
+ if(!root||root.nodeType!==1)return;
+ const fields=root.matches('input,textarea,select')?[root]:[...root.querySelectorAll('input,textarea,select')];
+ fields.forEach(n=>{
+  Object.entries(NO_FILL_ATTRS).forEach(([k,v])=>n.setAttribute(k,v));
+  if(n.tagName==='INPUT'&&n.type!=='file'&&!n.getAttribute('autocomplete'))n.autocomplete=n.type==='password'?'new-password':'off';
+ });
+}
+new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>markNoFillFields(n)))).observe($('#dialog-body'),{childList:true,subtree:true});
+function modal(title){
+ dialogNo++;const d=modalEl;
+ d.className='';$('#dialog-title').textContent=title;
+ const body=$('#dialog-body');d.onpaste=null;body.replaceChildren();markNoFillFields(body);
+ if(!d.open){modalBackdrop.hidden=false;d.show();$('#close').focus({preventScroll:true})}
+ return body;
+}
+function closeModal(){if(!busy){dialogNo++;modalEl.close();modalBackdrop.hidden=true}}
+modalBackdrop.onclick=()=>{if(!busy)closeModal()};
 $('#close').onclick=closeModal;$('#modal').oncancel=e=>{if(busy)e.preventDefault();else dialogNo++};
+document.addEventListener('keydown',e=>{
+ if(!modalEl.open)return;
+ if(e.key==='Escape'){if(!busy){e.preventDefault();closeModal()}return}
+ if(e.key!=='Tab')return;
+ const items=[...modalEl.querySelectorAll('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter(n=>!n.disabled&&n.offsetParent!==null);
+ if(!items.length)return;
+ const first=items[0],last=items[items.length-1];
+ if(e.shiftKey&&(document.activeElement===first||document.activeElement===modalEl)){e.preventDefault();last.focus()}
+ else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+});
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(d.id==='modal')closeModal();else d.close()}}));
 function field(body,label,node){const l=el('label',label);node.id=uid();l.htmlFor=node.id;body.append(l,node);return node}
 function fieldGroup(parent,label,node,cls){
@@ -497,7 +525,7 @@ function submit(body,label,fn,extra){
  if(secondary)secondary.onclick=e=>Promise.resolve().then(()=>run(extra.fn,secondary)).catch(e=>toast(e.message));
  return primary;
 }
-function finish(t){$('#modal').close();dialogNo++;toast(t)}
+function finish(t){modalEl.close();modalBackdrop.hidden=true;dialogNo++;toast(t)}
 async function readPhoto(file){if(!file)throw Error('请先选择一张照片。');if(file.size>25*1024*1024)throw Error('请选择小于 25 MB 的图片。');const url=URL.createObjectURL(file);try{const im=await loadImage(url);const scale=Math.min(1,1400/Math.max(im.width,im.height));const cv=canv(Math.max(1,Math.round(im.width*scale)),Math.max(1,Math.round(im.height*scale)));const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.9)}finally{imageCache.delete(url);URL.revokeObjectURL(url)}}
 function fileField(container,title,accept){
  const f=input('file');f.accept=accept;f.className='file-input';

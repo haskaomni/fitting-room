@@ -295,3 +295,8 @@ dialog.settings-dialog{width:min(780px,94vw);max-height:calc(100dvh - 24px);padd
  .settings-actions{margin-top:8px}
  #modal.settings-dialog #dialog-body .submit-actions{margin-top:6px;padding-top:6px}
 }
+
+/* Modal dialog: stay out of the browser top layer so password-manager and
+   extension popups (1Password etc.) render above it and remain clickable. */
+#modal{position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:91;max-height:calc(100dvh - 24px)}
+.modal-backdrop{position:fixed;inset:0;z-index:90;background:#221d1b65}

@@ -878,8 +878,13 @@ function currentTryConfig(){
  const raw=PoseLib.compose({poses:state.poses,garments:garments.map(i=>({name:i.name,slot:i.slot,slotName:slotNames[i.slot],length:i.length})),person:portrait?'portrait':'mannequin',style,keepBg:false,lang:state.promptLang,extra:state.extra||''});
  return {all,portrait,garments,style,prompt:state.neutral!==false?PoseLib.neutralize(raw,state.promptLang):raw};
 }
+function openKeySettings(){
+ settings();
+ const input=$('#dialog-body input[type="password"]');
+ if(input)setTimeout(()=>{input.focus({preventScroll:true});input.scrollIntoView({block:'center'})},40);
+}
 async function enqueueCurrentTry(){
- if(!(key||state.apiKey||getStoredKey())){toast('请先在「生成设置」填写 API Key。');return}
+ if(!(key||state.apiKey||getStoredKey())){openKeySettings();return}
  const {all,portrait,garments,style,prompt}=currentTryConfig();
  if(!garments.length){toast('请先选择至少一件服装单品');return}
  pulseButton($('#enqueue-try'));

@@ -1,6 +1,8 @@
-# 女装模拟器
+# 女装模拟器 · AI 虚拟试衣间
 
-在线版本：<https://nz.ai-game.com>
+在线版本：<https://nz.ai-game.com> · 开源仓库：<https://github.com/haskaomni/fitting-room>
+
+![界面预览](demo/screens/01-overview.png)
 
 版本 6，2026-11-20。基于已发布源码提交 `4883a3d9b60bb04df9c5e978a8e42937839c307c`，并在原版基础上移植了 [PoseWear](https://posewear.pages.dev) 的姿势参考库、试穿提示词合成和多服务商图像接口。
 
@@ -25,6 +27,16 @@ python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 ```
 
 纯静态服务器没有 `/api/proxy`，跨域受限的服务商需要换用 `server.py` 或部署 `functions/api/proxy.js`。
+
+## 部署
+
+纯静态站点，无需构建。部署到 Cloudflare Pages：
+
+```sh
+npx wrangler pages deploy dist --project-name <你的项目名>
+```
+
+在仓库根目录执行即可，Cloudflare 会自动带上 `functions/`（`/api/proxy` 转发）。部署后在 Pages 项目里绑定自定义域名。`dist/index.html` 里的 Cloudflare Web Analytics 片段包含本项目的统计 token，请换成你自己的 token（或整段删除），否则访问量会记到这个站点的账号下。`server.py` 也可以直接用任意支持 Python 的服务器运行。
 
 ## 新增功能
 
@@ -64,7 +76,6 @@ python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 | dist/ivory.webp、dist/blue.webp | 两张搭配缩略图 |
 | scripts/import-poses.py | 从 PoseWear 构建产物重新导入非成人向姿势 |
 | scripts/import-portraits.py | 从 PoseWear portrait 素材导入预设人像 |
-| .openai/hosting.json | 原站发布配置，本地运行无需配置 |
 
 ## 使用
 
@@ -94,6 +105,14 @@ python3 -m http.server 8200 --bind 0.0.0.0 --directory dist
 - 如果本地要测试 HTTP 或非 443 端口的中转（例如内网测试网关），把 `host:port` 写进 `proxy-allow.txt`，一行一个；生产环境请留空或删除。
 - 姿势线稿是人体结构参考图，部分服务商可能对参考图比较敏感；可以换一个姿势或服务商。「减少误拦截」默认开启，能降低正常穿搭被误判的概率，但不会绕过对违规内容的审核。
 - AI 输出依赖网络、有效密钥、模型权限和服务响应。本地选款、搭配和姿势浏览不需要密钥。
+
+## 代码许可
+
+本项目代码以 [MIT License](LICENSE) 发布。第三方代码与素材有各自的授权，使用、转载或商用前请阅读 [THIRD-PARTY.md](THIRD-PARTY.md)：
+
+- `dist/vendor/lightgallery/` 为 GPLv3。
+- 姿势线稿图片版权归原作者，不在 MIT 许可范围内。
+- 人像预设为 CC0 1.0；预设单品和示例图沿用原项目素材。
 
 ## 素材与许可
 

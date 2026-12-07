@@ -19,7 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Note: third-party code and assets in this repository are covered by their own
-licenses. See THIRD-PARTY.md for details. In particular, dist/vendor/lightgallery
-is GPLv3, and the pose reference images are not covered by this MIT license.

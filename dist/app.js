@@ -648,7 +648,7 @@ function addPoseForm(initial){
  const cat=field(form,'构图',select([['全身','全身'],['上半身','上半身']],'全身'));
  const extra=field(form,'补充要求（可选）',textarea());
  extra.maxLength=300;extra.placeholder='例如：侧身站立、双手插腰、一条腿向前。';
- form.append(el('p','请上传单人、姿势清晰的照片。保存后会生成 5 个角度（正面、俯拍、仰拍、侧面、斜侧）的黑白人体结构线稿，面部留白；半身照会自动补齐统一站姿，处理完成前不能选用。','muted'));
+ form.append(el('p','请上传单人、姿势清晰的照片。保存后生成 5 个角度的黑白人体结构线稿（面部留白）。选「全身」：半身照会自动补齐统一站姿；选「上半身」：只绘制到腰部，不补下半身。处理完成前不能选用。','muted'));
  let photo='',seq=0,autoName='';
  function receive(blob){
   const batch=++seq;photo='';emptyPreview();save.disabled=true;

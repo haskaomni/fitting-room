@@ -121,7 +121,7 @@ function canv(w,h){const cv=el('canvas');cv.width=w;cv.height=h;return cv}
 function poseById(id){return poseMeta?.poses.find(p=>p.id===id)||null}
 const zhUi=()=>I18N.lang==='zh-Hans'||I18N.lang==='zh-Hant';
 const poseName=p=>zhUi()?(p.zh||''):(p.en||p.zh||'');
-const poseLineName=p=>zhUi()?(p.line||''):t(p.lineEn||p.line||'');
+const poseLineName=p=>I18N.lang==='zh-Hans'?(p.line||''):(I18N.lang==='zh-Hant'?t(p.line||''):t(p.lineEn||p.line||''));
 const angleLabel=a=>t(a.zh||a.en||'');
 function poseSelIndex(id){return state.poses.findIndex(p=>p.id===id)}
 function selectPose(id,ai){
@@ -174,7 +174,7 @@ function poseLibraryView(container,opts={}){
  const lines=el('div',undefined,'chips pose-lines');
  const names=['全部',...new Set(all.map(p=>p.line))];
  if(!names.includes(poseLine))poseLine='全部';
- const lineText=name=>name==='全部'?t('全部'):t(all.find(p=>p.line===name)?.lineEn||name);
+ const lineText=name=>name==='全部'?t('全部'):(I18N.lang==='zh-Hans'?name:(I18N.lang==='zh-Hant'?t(name):t(all.find(p=>p.line===name)?.lineEn||name)));
  for(const name of names){
   const b=button(lineText(name),()=>{poseLine=name;refresh()},'chip'+(poseLine===name?' active':''));
   b.dataset.line=name;lines.append(b);

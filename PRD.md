@@ -118,7 +118,11 @@ AI 试穿的参考图顺序为「白模 → 单品 → 姿势线稿」。提示�
 
 「生成设置」支持 OpenAI、Gemini、豆包 Seedream 和 OpenAI 兼容的自定义中转，默认选中「自定义中转」。官方服务商固定使用官方 Base URL，不可编辑；自定义中转需填写 Base URL、API Key、模型名，并可选择 `images/edits`（multipart）或 `images/generations`（JSON 多图）协议。密钥默认保存在浏览器 localStorage，可在设置里随时清除；取消勾选「在本机保存密钥」则只在本次页面会话中使用。前端默认直接请求服务商接口；跨域受限时可勾选「通过本站 `/api/proxy` 转发」，由本地 `server.py` 或 Cloudflare Pages 的 `functions/api/proxy.js` 透传请求。代理只转发到官方图像接口或自定义中转，拒绝内网地址并限流。
 
-### 7.4 补充验收用例
+### 7.4 多语言
+
+界面支持简体中文、繁體中文、English、日本語、한국어：首次打开按浏览器语言（`navigator.languages`）自动选择，右上角下拉可手动切换并用 localStorage 记住。语言切换不需要刷新页面，弹窗、提示、错误信息和状态文案会即时更新；预设单品名称、姿势库内容和 AI 提示词保持原始语言。翻译文案集中在 `dist/i18n.js`。
+
+### 7.5 补充验收用例
 
 | 操作 | 预期结果 |
 | --- | --- |

@@ -5,6 +5,8 @@
  */
 (() => {
   'use strict';
+  const L=(s,...a)=>(window.I18N?window.I18N.t(s,...a):s);
+  const uiLang=()=>window.I18N?window.I18N.lang:'zh-Hans';
 
   const PROV = {
     openai: {
@@ -69,7 +71,7 @@
   async function load() {
     if (meta) return meta;
     const r = await fetch('poses/poses.json');
-    if (!r.ok) throw Error('姿势库读取失败（' + r.status + '）');
+    if (!r.ok) throw Error(L('姿势库读取失败（{0}）', r.status));
     meta = await r.json();
     const featured = meta.poses.findIndex(p => p.id === 'full_single_P017');
     if (featured > 0) meta.poses.unshift(meta.poses.splice(featured, 1)[0]);
@@ -101,7 +103,7 @@
     return new Promise((resolve, reject) => {
       const i = new Image();
       i.onload = () => resolve(i);
-      i.onerror = () => reject(Error('图片读取失败'));
+      i.onerror = () => reject(Error(L('图片读取失败')));
       i.src = src;
     });
   }
@@ -119,7 +121,7 @@
       const c = cv.getContext('2d');
       c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
       c.drawImage(im, 0, 0, w, h);
-      return await new Promise((resolve, reject) => cv.toBlob(b => b ? resolve(b) : reject(Error('图片编码失败')), 'image/jpeg', .92));
+      return await new Promise((resolve, reject) => cv.toBlob(b => b ? resolve(b) : reject(Error(L('图片编码失败'))), 'image/jpeg', .92));
     } finally {
       if (revoke) URL.revokeObjectURL(url);
     }
@@ -127,7 +129,7 @@
   const b64 = blob => new Promise((resolve, reject) => {
     const f = new FileReader();
     f.onload = () => resolve(String(f.result).split(',')[1]);
-    f.onerror = () => reject(Error('图片读取失败'));
+    f.onerror = () => reject(Error(L('图片读取失败')));
     f.readAsDataURL(blob);
   });
   const dataURL = async blob => 'data:' + (blob.type || 'image/jpeg') + ';base64,' + await b64(blob);
@@ -135,7 +137,7 @@
     return await new Promise((resolve, reject) => {
       const f = new FileReader();
       f.onload = () => resolve(f.result);
-      f.onerror = () => reject(Error('图片读取失败'));
+      f.onerror = () => reject(Error(L('图片读取失败')));
       f.readAsDataURL(blob);
     });
   }
@@ -146,7 +148,7 @@
   function root(cfg) {
     const c = Object.assign({}, DEFAULT_API, cfg || {});
     let b = normBase(c.base) || provOf(c).base;
-    if (!b) throw Error('请先填写 Base URL。');
+    if (!b) throw Error(L('请先填写 Base URL。'));
     if (c.prov === 'gemini') return /\/v1(beta|alpha)?$/.test(b) ? b : b + '/v1beta';
     if (c.prov === 'seedream') return b;
     return /\/v\d+$/.test(b) ? b : b + '/v1';
@@ -174,8 +176,9 @@
       r = await fetch('/api/proxy', { headers }).catch(() => null);
     }
     if (r && r.ok) return await r.blob();
-    const e = Error('结果图片无法在浏览器中下载，请直接打开：' + url);
-    e.zh = e.message;
+    const msg = L('结果图片无法在浏览器中下载，请直接打开：{0}', url);
+    const e = Error(msg);
+    e.zh = msg;
     throw e;
   }
 
@@ -200,8 +203,11 @@
     if (key) r = r.split(key).join('***');
     e.safe = { cats };
     e.raw = r || t.slice(0, 600);
-    e.zh = '被服务商的安全审核拦下了' + (cats.length ? '，原因是' + cats.join('、') : '') +
-      '。真人照片配泳装、内衣、露背等较暴露的服装最容易被拦，OpenAI 最严，Gemini 和豆包相对宽松。可以换一家服务商，或换一套遮挡更多的服装。';
+    const lg = uiLang(), zh = lg === 'zh-Hans' || lg === 'zh-Hant', ja = lg === 'ja';
+    const sepCat = (lg === 'en' || lg === 'ko') ? ', ' : '、';
+    const sepTail = (zh || ja) ? '。' : '. ';
+    e.zh = L('被服务商的安全审核拦下了') + (cats.length ? L('，原因是') + cats.map(c => L(c)).join(sepCat) : '') +
+      sepTail + L('真人照片配泳装、内衣、露背等较暴露的服装最容易被拦，OpenAI 最严，Gemini 和豆包相对宽松。可以换一家服务商，或换一套遮挡更多的服装。');
     return e;
   }
   async function apiErr(r, j, key) {
@@ -210,37 +216,38 @@
     const se = safeErr(typeof raw === 'string' ? raw : JSON.stringify(raw), j, key);
     if (se) { se.status = r.status; return se; }
     const m = {
-      400: '请求参数有误：常见原因是模型不支持参考图、画幅尺寸不对或图片格式不支持，可换个模型或画幅再试',
-      401: '密钥无效或已过期，请检查 API Key',
-      403: '没有权限：密钥无此模型权限、账户未验证，或所在地区不受支持',
-      404: '地址或模型不存在：请检查 Base URL 和模型名',
-      413: '图片太大，请换一张更小的照片',
-      429: '请求过于频繁或额度已用完，请稍后再试或检查账户余额',
-      500: '服务商内部错误，请稍后重试',
-      502: '网关错误（中转服务不可用）',
-      503: '服务暂时不可用，请稍后重试',
-      504: '服务商响应超时，请重试'
-    }[r.status] || ('请求失败（HTTP ' + r.status + '）');
+      400: L('请求参数有误：常见原因是模型不支持参考图、画幅尺寸不对或图片格式不支持，可换个模型或画幅再试'),
+      401: L('密钥无效或已过期，请检查 API Key'),
+      403: L('没有权限：密钥无此模型权限、账户未验证，或所在地区不受支持'),
+      404: L('地址或模型不存在：请检查 Base URL 和模型名'),
+      413: L('图片太大，请换一张更小的照片'),
+      429: L('请求过于频繁或额度已用完，请稍后再试或检查账户余额'),
+      500: L('服务商内部错误，请稍后重试'),
+      502: L('网关错误（中转服务不可用）'),
+      503: L('服务暂时不可用，请稍后重试'),
+      504: L('服务商响应超时，请重试')
+    }[r.status] || L('请求失败（HTTP {0}）', r.status);
     let t = String(typeof raw === 'string' ? raw : JSON.stringify(raw));
     if (key) t = t.split(key).join('***');
     const bad = /API_KEY_INVALID|API key not valid|invalid api key|Incorrect API key|AuthenticationError|InvalidApiKey/i.test(t + ' ' + JSON.stringify(j || ''));
     const e = Error(t);
     e.status = r.status;
-    e.zh = (bad ? '密钥无效或已过期，请检查 API Key' : m) + (t ? '\n服务商返回：' + t.slice(0, 300) : '');
+    e.zh = (bad ? L('密钥无效或已过期，请检查 API Key') : m) + (t ? '\n' + L('服务商返回：') + t.slice(0, 300) : '');
     return e;
   }
   function nice(e) {
-    if (!e) return '生成失败';
-    if (e.name === 'AbortError') return '已取消';
-    if (e.name === 'TimeoutError') return '生成请求超时，请稍后重试。';
-    if (e instanceof TypeError) return '无法连接到服务商：网络不通，或该地址不允许浏览器跨域访问（CORS）。\n可在「生成设置」勾选「通过本站 /api/proxy 转发」后重试，或换一个允许 CORS 的中转地址。';
+    if (!e) return L('生成失败');
+    if (e.name === 'AbortError') return L('已取消');
+    if (e.name === 'TimeoutError') return L('生成请求超时，请稍后重试。');
+    if (e instanceof TypeError) return L('无法连接到服务商：网络不通，或该地址不允许浏览器跨域访问（CORS）。\n可在「生成设置」勾选「通过本站 /api/proxy 转发」后重试，或换一个允许 CORS 的中转地址。');
     return e.zh || e.message || String(e);
   }
   async function openaiData(j, key, cfg) {
     const d = j && j.data && j.data[0];
     if (!d) {
-      const e = Error('服务商没有返回图片数据' + (j && j.error ? '：' + (j.error.message || '') : ''));
-      e.zh = e.message; throw e;
+      const msg = L('服务商没有返回图片数据') + (j && j.error ? '：' + (j.error.message || '') : '');
+      const e = Error(msg);
+      e.zh = msg; throw e;
     }
     if (d.b64_json) return await (await fetch('data:image/png;base64,' + d.b64_json)).blob();
     return await fetchResult(d.url, cfg);
@@ -249,7 +256,7 @@
   async function genOnce(opts) {
     const cfg = Object.assign({}, DEFAULT_API, opts.cfg || {});
     const key = opts.key || '';
-    if (!key) { const e = Error('请先在「生成设置」填写 API Key。'); e.zh = e.message; throw e; }
+    if (!key) { const e = Error(L('请先在「生成设置」填写 API Key。')); e.zh = e.message; throw e; }
     const imgs = [];
     for (const b of opts.images || []) imgs.push(await toJpeg(b, 1400));
     const prompt = opts.prompt || '';
@@ -277,11 +284,12 @@
         const why = (j && j.promptFeedback && j.promptFeedback.blockReason) || (c && c.finishReason);
         if (why && /SAFETY|PROHIBITED|BLOCKLIST|SPII|OTHER/i.test(why)) {
           const rs = ((c && c.safetyRatings) || []).filter(x => x.blocked || /HIGH|MEDIUM/.test(x.probability || '')).map(x => x.category).join(' ');
-          throw safeErr(why + ' ' + rs + ' ' + ((c && c.finishMessage) || ''), null, key) || Error('模型没有返回图片（' + why + '）');
+          throw safeErr(why + ' ' + rs + ' ' + ((c && c.finishMessage) || ''), null, key) || Error(L('模型没有返回图片（{0}）', why));
         }
         const t = ps.map(p => p.text).filter(Boolean).join(' ');
-        const e = Error('模型没有返回图片' + (why ? '（' + why + '）' : '') + (t ? '\n模型回复：' + t.slice(0, 300) : ''));
-        e.zh = e.message; throw e;
+        const msg = L('模型没有返回图片') + (why ? ' (' + why + ')' : '') + (t ? '\n' + L('模型回复：') + t.slice(0, 300) : '');
+        const e = Error(msg);
+        e.zh = msg; throw e;
       }
       const d = im.inlineData || im.inline_data;
       return { blob: await (await fetch('data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data)).blob(), warn };
@@ -307,7 +315,7 @@
       try { return { blob: await jsonGen(true, ex), warn }; }
       catch (e) {
         if (!e.safe && e.status === 400 && /image|参考/i.test(e.message)) {
-          warn = '该模型没有接收参考图，结果只按文字生成，人物与服装可能对不齐。';
+          warn = L('该模型没有接收参考图，结果只按文字生成，人物与服装可能对不齐。');
           return { blob: await jsonGen(false, ex), warn };
         }
         throw e;
@@ -335,14 +343,14 @@
     catch (e) {
       if (e.name === 'AbortError' || e.safe) throw e;
       if (e.status === 400 && /image/i.test(e.message) && !/safety|moderation|reject/i.test(e.message)) {
-        try { return { blob: await edits(f0 === 'image[]' ? 'image' : 'image[]'), warn: '已自动改用另一种图片字段名重试成功。' }; }
+        try { return { blob: await edits(f0 === 'image[]' ? 'image' : 'image[]'), warn: L('已自动改用另一种图片字段名重试成功。') }; }
         catch (x) { if (x.name === 'AbortError' || x.safe) throw x; }
       }
       if ([404, 405, 415, 501].includes(e.status) || /edits|not supported|unsupported|no such|invalid url/i.test(e.message)) {
-        try { return { blob: await jsonGen(true, { size: sz }), warn: '该接口不支持 images/edits，已自动改用 images/generations（JSON 多图）。' }; }
+        try { return { blob: await jsonGen(true, { size: sz }), warn: L('该接口不支持 images/edits，已自动改用 images/generations（JSON 多图）。') }; }
         catch (x) {
           if (x.name === 'AbortError' || x.safe) throw x;
-          return { blob: await jsonGen(false, { size: sz }), warn: '该接口不支持参考图，结果只按文字生成，人物与服装可能对不齐。' };
+          return { blob: await jsonGen(false, { size: sz }), warn: L('该接口不支持参考图，结果只按文字生成，人物与服装可能对不齐。') };
         }
       }
       throw e;
@@ -351,21 +359,23 @@
 
   async function testConnection(cfg, key) {
     const c = Object.assign({}, DEFAULT_API, cfg || {});
-    if (!key) throw Error('请先填写 API Key');
-    if (c.prov === 'custom' && !normBase(c.base)) throw Error('自定义中转需要填写 Base URL');
+    if (!key) throw Error(L('请先填写 API Key'));
+    if (c.prov === 'custom' && !normBase(c.base)) throw Error(L('自定义中转需要填写 Base URL'));
     const g = c.prov === 'gemini';
     const url = g ? root(c) + '/models/' + encodeURIComponent(modelOf(c)) : root(c) + '/models';
     const r = await call(url, { method: 'GET', headers: auth(c, key) }, c);
     const j = await r.json().catch(() => null);
     if (!r.ok) {
-      if (c.prov === 'seedream' && r.status === 404) return '地址可达、密钥已被接受（方舟不提供模型列表接口，可直接生成测试）';
-      if (c.prov === 'custom' && [404, 405].includes(r.status)) return '地址可达（该中转没有提供模型列表接口，可直接生成测试）';
+      if (c.prov === 'seedream' && r.status === 404) return L('地址可达、密钥已被接受（方舟不提供模型列表接口，可直接生成测试）');
+      if (c.prov === 'custom' && [404, 405].includes(r.status)) return L('地址可达（该中转没有提供模型列表接口，可直接生成测试）');
       throw await apiErr(r, j, key);
     }
-    if (g) return '连接成功：模型 ' + ((j && j.displayName) || modelOf(c)) + ' 可用';
+    if (g) return L('连接成功：模型 {0} 可用', ((j && j.displayName) || modelOf(c)));
     const ids = ((j && j.data) || []).map(x => x.id);
     const has = ids.includes(modelOf(c));
-    return '连接成功：共 ' + ids.length + ' 个模型' + (ids.length ? (has ? '，包含 ' + modelOf(c) : '，但未找到 ' + modelOf(c) + '（中转可能不列出，可直接尝试）') : '');
+    if (!ids.length) return L('连接成功：共 {0} 个模型', 0);
+    return has ? L('连接成功：共 {0} 个模型，包含 {1}', ids.length, modelOf(c))
+      : L('连接成功：共 {0} 个模型，但未找到 {1}（中转可能不列出，可直接尝试）', ids.length, modelOf(c));
   }
 
   // ---------- 减少误拦截 ----------

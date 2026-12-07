@@ -29,6 +29,7 @@
 
   const STYLES = [
     ['keep', '照片质感', 'photorealistic, matching the original photo quality', '写实摄影质感，与原照片画质一致'],
+    ['casual', '随手日常拍摄', 'casual everyday snapshot taken with an ordinary smartphone such as an iPhone or Xiaomi, natural available light, handheld slightly imperfect framing, candid unposed look, realistic skin texture, no studio lighting or professional retouching, everyday real-life setting', '随手日常拍摄，用 iPhone 或小米手机等普通手机拍摄，自然光，手持构图略随意，素人自然不摆拍，真实皮肤质感，不要影棚布光和精修，日常真实场景'],
     ['studio', '影棚大片', 'clean high-end fashion studio, soft key light, seamless light-grey backdrop, editorial lookbook photo', '高端时尚影棚，柔和主光，浅灰无缝背景，杂志画册质感'],
     ['street', '城市街拍', 'candid city street-style photo, natural daylight, shallow depth of field', '城市街拍抓拍，自然日光，浅景深'],
     ['ecom', '电商白底', 'e-commerce product-model photo, pure white background, even lighting, full body', '电商模特图，纯白背景，均匀布光，全身构图'],

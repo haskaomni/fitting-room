@@ -277,6 +277,7 @@
     ['豆包 Seedream', 'Doubao Seedream', '豆包 Seedream', 'Doubao Seedream', '더우바오 Seedream'],
     ['自定义中转', 'Custom relay', '自訂中轉', 'カスタム中継', '사용자 중계'],
     ['照片质感', 'Natural photo', '照片質感', '写真の質感', '사진 질감'],
+    ['随手日常拍摄', 'Casual snapshot', '隨手日常拍攝', '日常スナップ', '일상 스냅'],
     ['影棚大片', 'Studio editorial', '影棚大片', 'スタジオ編集', '스튜디오 화보'],
     ['城市街拍', 'City street', '城市街拍', 'シティストリート', '도시 스트리트'],
     ['电商白底', 'E-commerce white', '電商白底', 'EC 白背景', '이커머스 흰 배경'],

@@ -383,6 +383,16 @@
     ['生成失败：{0}', 'Generation failed: {0}', '生成失敗：{0}', '生成失敗：{0}', '생성 실패: {0}']
   ]);
 
+  add([
+    ['读取', 'Load', '讀取', '読み込み', '불러오기'],
+    ['读取中…', 'Loading…', '讀取中…', '読み込み中…', '불러오는 중…'],
+    ['已读取 {0} 个模型，可在模型框中下拉选择', 'Loaded {0} models; pick one from the model dropdown or type a name', '已讀取 {0} 個模型，可在模型框中下拉選擇', '{0} 個のモデルを読み込みました。モデル欄の候補から選択するか、直接入力できます', '{0}개 모델을 불러왔습니다. 모델 입력란의 목록에서 선택하거나 직접 입력하세요'],
+    ['读取模型失败：{0}', 'Could not load models: {0}', '讀取模型失敗：{0}', 'モデルの読み込みに失敗しました：{0}', '모델을 불러오지 못했습니다: {0}'],
+    ['没有读取到模型', 'No models returned', '沒有讀取到模型', 'モデルが返されませんでした', '모델을 불러오지 못했습니다'],
+    ['该中转没有提供 models 列表接口，可直接填写模型名。', 'This relay does not expose a models endpoint; type the model name manually.', '該中轉沒有提供 models 列表介面，可直接填寫模型名。', 'この中継は models API を提供していません。モデル名を直接入力してください。', '이 중계는 models 목록 API를 제공하지 않습니다. 모델 이름을 직접 입력하세요.'],
+    ['从 models API 读取模型列表', 'Load the model list from the models API', '從 models API 讀取模型列表', 'models API からモデル一覧を読み込む', 'models API에서 모델 목록 불러오기']
+  ]);
+
   /* dynamic text patterns: [regex, zh template] (groups are translated before interpolation when useful) */
   const PATTERNS = [
     [/^「(.+)」预处理完成，可以选用$/, '「{0}」预处理完成，可以选用'],

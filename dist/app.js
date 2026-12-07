@@ -774,8 +774,14 @@ function settings(){
  const apiSec=el('section',undefined,'settings-section');
  const apiGrid=el('div',undefined,'settings-grid');
  const prov=fieldGroup(apiGrid,'服务商',select(Object.entries(PoseLib.PROV).map(([k,v])=>[k,v.name]),api.prov));
- const model=fieldGroup(apiGrid,'模型',input('text',api.model));
- const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);apiGrid.append(dl);
+ const modelBox=el('div',undefined,'field');
+ const modelLabel=el('label','模型');
+ const model=input('text',api.model);model.id=uid();modelLabel.htmlFor=model.id;
+ const dl=el('datalist');dl.id=uid();model.setAttribute('list',dl.id);
+ const modelRefresh=button('读取',()=>loadModels(),'key-show');
+ modelRefresh.title='从 models API 读取模型列表';
+ const modelRow=el('div',undefined,'key-row');modelRow.append(model,modelRefresh);
+ modelBox.append(modelLabel,modelRow,dl);apiGrid.append(modelBox);
  const base=fieldGroup(apiGrid,'Base URL',input('text',api.base),'span-2');
  const baseHint=el('p','','settings-hint settings-hint-base');base.closest('.field').append(baseHint);
  const keyBox=el('div',undefined,'field span-2');
@@ -801,6 +807,27 @@ function settings(){
  const apiActions=el('div',undefined,'settings-actions');
  apiSec.append(apiActions,msg);
  function baseValue(){return prov.value==='custom'?base.value.trim():''}
+ async function loadModels(){
+  const kk=k.value.trim()||key||state.apiKey||getStoredKey();
+  msg.className='notice';
+  if(!kk){msg.textContent=t('请先填写 API Key');return}
+  if(prov.value==='custom'&&!baseValue()){msg.textContent=t('请先填写 Base URL。');return}
+  const label=modelRefresh.textContent;
+  modelRefresh.disabled=true;modelRefresh.textContent=t('读取中…');
+  try{
+   const ids=await PoseLib.listModels({prov:prov.value,base:baseValue(),proto:proto.value,field:fieldName.value,proxy:proxy.checked},kk);
+   const list=[...new Set(ids)].filter(Boolean).slice(0,500);
+   if(!list.length)throw Error(t('没有读取到模型'));
+   dl.replaceChildren(...list.map(id=>{const o=el('option');o.value=id;return o}));
+   msg.className='notice good';
+   msg.textContent=t('已读取 {0} 个模型，可在模型框中下拉选择',list.length);
+  }catch(e){
+   msg.className='notice';
+   msg.textContent=t('读取模型失败：{0}',PoseLib.nice(e));
+  }finally{
+   modelRefresh.disabled=false;modelRefresh.textContent=label;
+  }
+ }
  function sync(){
   const P=PoseLib.PROV[prov.value]||PoseLib.PROV.openai,isCustom=prov.value==='custom';
   base.disabled=!isCustom;
@@ -811,6 +838,7 @@ function settings(){
   relayLink.hidden=!isCustom;
   model.placeholder=P.model;
   dl.replaceChildren(...P.models.map(m=>{const o=el('option');o.value=m;return o}));
+  modelRefresh.hidden=!isCustom;
   proto.disabled=!isCustom;
   fieldName.disabled=!(isCustom&&proto.value==='edits');
   proto.closest('.field').hidden=!isCustom;

@@ -358,6 +358,18 @@
     }
   }
 
+  async function listModels(cfg, key) {
+    const c = Object.assign({}, DEFAULT_API, cfg || {});
+    if (!key) throw Error(L('请先填写 API Key'));
+    if (c.prov === 'custom' && !normBase(c.base)) throw Error(L('自定义中转需要填写 Base URL'));
+    const r = await call(root(c) + '/models', { method: 'GET', headers: auth(c, key) }, c);
+    const j = await r.json().catch(() => null);
+    if (!r.ok) {
+      if (c.prov === 'custom' && [404, 405].includes(r.status)) throw Error(L('该中转没有提供 models 列表接口，可直接填写模型名。'));
+      throw await apiErr(r, j, key);
+    }
+    return ((j && j.data) || []).map(x => x && x.id).filter(Boolean);
+  }
   async function testConnection(cfg, key) {
     const c = Object.assign({}, DEFAULT_API, cfg || {});
     if (!key) throw Error(L('请先填写 API Key'));
@@ -505,7 +517,7 @@
   window.PoseLib = {
     PROV, STYLES, ASPECTS, DEFAULT_API, SLOT_EN, LENGTHS, TOP_LENGTHS, lengthOf, topLengthOf, lengthsFor, lenOf,
     load, all, get, angle, desc, setCustom,
-    compose, neutralize, genOnce, testConnection, nice,
+    compose, neutralize, genOnce, testConnection, listModels, nice,
     toJpeg, blobToDataURL, modelOf, proto, root, normBase
   };
 })();
